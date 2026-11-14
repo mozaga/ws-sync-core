@@ -1,0 +1,180 @@
+"""
+High-Precision Scoring & Matching Engine.
+Evaluates jobs against:
+1. Hard criteria (Target Role, Anti-Agency, South Africa / Permanent Remote).
+2. Fit score calibrated to Musa Mdlalose's resume and skillset.
+"""
+
+import re
+from config import (
+    TARGET_ROLE_PATTERNS,
+    DISQUALIFIED_ROLE_PATTERNS,
+    EXPERIENCE_DISQUALIFIER_PATTERNS,
+    RIGID_DEGREE_DISQUALIFIERS,
+    SA_LOCATION_KEYWORDS,
+    GLOBAL_REMOTE_KEYWORDS,
+    AGENCY_DISQUALIFIERS,
+    CONTRACT_DISQUALIFIERS,
+    SALES_DISQUALIFIERS,
+    PERMANENT_INDICATORS,
+    ENTERPRISE_RADAR_KEYWORDS
+)
+
+# Core strength clusters from Musa's resume
+SKILL_CLUSTERS = {
+    "data_analytics": {
+        "keywords": ["sql", "power bi", "excel", "analytics", "dashboard", "data analysis", "reporting", "google analytics", "bi"],
+        "label": "Data-driven Decision Making & Analytics (Power BI / SQL / Dashboards)"
+    },
+    "growth_experimentation": {
+        "keywords": ["a/b test", "ab test", "funnel", "conversion", "customer journey", "growth", "kpi", "acquisition", "retention"],
+        "label": "Funnel Optimization & A/B Experimentation"
+    },
+    "cross_functional_execution": {
+        "keywords": ["cross-functional", "stakeholder", "roadmap", "scrum", "agile", "jira", "asana", "notion", "miro", "figma"],
+        "label": "Cross-Functional Leadership & Project Management"
+    },
+    "market_strategy": {
+        "keywords": ["market research", "competitor analysis", "strategy", "user research", "customer insights", "surveys"],
+        "label": "Market Research, Customer Insights & Commercial Strategy"
+    }
+}
+
+
+def evaluate_job(title: str, company: str, location: str, description: str = "") -> dict:
+    """
+    Evaluates a candidate job posting.
+    Returns:
+        {
+            "is_match": bool,
+            "disqualify_reason": str,
+            "match_score": int (0-100),
+            "location_type": "SA_LOCAL" | "GLOBAL_PERMANENT" | "DISQUALIFIED",
+            "matched_strengths": list[str],
+            "talking_points": list[str]
+        }
+    """
+    title_lower = title.strip().lower()
+    comp_lower = company.strip().lower()
+    loc_lower = location.strip().lower()
+    desc_lower = description.strip().lower()
+    combined_text = f"{title_lower} {comp_lower} {loc_lower} {desc_lower}"
+
+    # --- 1. HARD FILTER: ROLE TITLE MATCH ---
+    matches_target_role = False
+    for pat in TARGET_ROLE_PATTERNS:
+        if re.search(pat, title_lower):
+            matches_target_role = True
+            break
+
+    if not matches_target_role:
+        return {"is_match": False, "disqualify_reason": "Title does not match target Product or Strategy roles"}
+
+    for pat in DISQUALIFIED_ROLE_PATTERNS:
+        if re.search(pat, title_lower):
+            return {"is_match": False, "disqualify_reason": f"Role is disqualified by seniority/starter level ({title})"}
+
+    if any(starter in desc_lower[:600] for starter in ["graduate programme", "graduate program", "traineeship program", "internship program", "no experience required"]):
+        return {"is_match": False, "disqualify_reason": "Disqualified: Starter / Internship / Graduate programme detected in description"}
+
+    # --- 1B. HARD FILTER: STRICT ZERO-SALES SHIELD ---
+    for sales_pat in SALES_DISQUALIFIERS:
+        if re.search(sales_pat, title_lower):
+            return {"is_match": False, "disqualify_reason": f"Disqualified: Sales role detected in title ('{title}')"}
+
+    # Also check for disguised commission / quota / cold calling in job description
+    if any(q in desc_lower[:800] for q in ["quota-carrying", "cold call", "telemarketing", "commission only", "commission-based"]):
+        return {"is_match": False, "disqualify_reason": "Disqualified: Sales quota / commission detected in description"}
+
+    # --- 1C. HARD FILTER: 6+ YEARS EXPERIENCE DISQUALIFIER ---
+    for exp_pat in EXPERIENCE_DISQUALIFIER_PATTERNS:
+        match_exp = re.search(exp_pat, desc_lower) or re.search(exp_pat, title_lower)
+        if match_exp:
+            return {"is_match": False, "disqualify_reason": f"Disqualified: Requires 6+ years of experience ('{match_exp.group(0)}')"}
+
+    # --- 1D. HARD FILTER: RIGID DEGREE / QUALIFICATION DISQUALIFIER ---
+    # Musa holds a Bachelor's in Strategic Communications
+    for deg_pat in RIGID_DEGREE_DISQUALIFIERS:
+        match_deg = re.search(deg_pat, desc_lower)
+        if match_deg:
+            return {"is_match": False, "disqualify_reason": f"Disqualified: Rigid technical/professional qualification required ('{match_deg.group(0)}')"}
+
+    # --- 2. HARD FILTER: STRICT ANTI-AGENCY SHIELD ---
+    for agency_term in AGENCY_DISQUALIFIERS:
+        # Check company name and description
+        if agency_term in comp_lower or agency_term in desc_lower[:600]:
+            return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
+
+    # --- 3. HARD FILTER: LOCATION & PERMANENT CONTRACT RULES ---
+    is_sa_local = any(kw in loc_lower or kw in desc_lower[:300] for kw in SA_LOCATION_KEYWORDS)
+    is_global_remote = any(kw in loc_lower or kw in desc_lower[:300] for kw in GLOBAL_REMOTE_KEYWORDS)
+
+    if not is_sa_local and not is_global_remote:
+        return {"is_match": False, "disqualify_reason": "Location outside South Africa / not remote worldwide"}
+
+    location_type = "SA_LOCAL" if is_sa_local else "GLOBAL_PERMANENT"
+
+    # If it is global remote (or US/UK/EU hiring into SA), verify it is NOT a contract/freelance role
+    is_contract = any(kw in combined_text for kw in CONTRACT_DISQUALIFIERS)
+    is_explicit_permanent = any(kw in combined_text for kw in PERMANENT_INDICATORS)
+
+    if is_contract and not is_explicit_permanent:
+        return {"is_match": False, "disqualify_reason": "Disqualified: Contract / Freelance / Temporary role detected"}
+
+    # --- 4. RESUME SCORING (0 to 100) ---
+    score = 50  # Base score for passing all hard filters
+    matched_strengths = []
+    talking_points = []
+
+    # Role Track Alignment Bonuses
+    if any(k in title_lower for k in ["product manager", "product analyst", "growth product", "product owner", "product operations"]):
+        score += 15
+        talking_points.append("Direct match for your target entry/growth into Product Management.")
+    elif any(k in title_lower for k in ["strategy", "operations", "bizops"]):
+        score += 15
+        talking_points.append("Aligns directly with your commercial analytics and strategic operations background.")
+    elif any(k in title_lower for k in ["customer journey", "analytics", "insights", "campaign"]):
+        score += 15
+        talking_points.append("Directly leverages your 3+ years in analytics, customer journey mapping, and campaign optimization.")
+    elif any(k in title_lower for k in ["communications", "brand"]):
+        score += 15
+        talking_points.append("Directly aligns with your Bachelor's degree in Strategic Communications.")
+
+    # Location bonus
+    if is_sa_local:
+        score += 10
+        talking_points.append("Direct South Africa employer/hub (High priority callback rate).")
+    elif is_global_remote and is_explicit_permanent:
+        score += 8
+        talking_points.append("Verified global permanent remote opportunity (EOR / Direct Hire).")
+
+    # Enterprise / Industry Leader bonus (Retail, Banking, Telecoms, FMCG)
+    is_enterprise_leader = any(corp in comp_lower or corp in desc_lower[:300] for corp in ENTERPRISE_RADAR_KEYWORDS)
+    if is_enterprise_leader:
+        score += 5
+        talking_points.append(f"Major South African corporate/retail/banking leader ({company}).")
+
+    # Resume Skill Cluster Matching
+    for cluster_key, data in SKILL_CLUSTERS.items():
+        matched_kws = [kw for kw in data["keywords"] if kw in combined_text]
+        if matched_kws:
+            score += 6
+            matched_strengths.append(data["label"])
+            if cluster_key == "data_analytics":
+                talking_points.append("Emphasize your 3+ years in SQL, Power BI, and Google Analytics modeling for global brands (Visa, Stripe).")
+            elif cluster_key == "growth_experimentation":
+                talking_points.append("Highlight your Remotual & Level 180 customer journey mapping and A/B funnel optimization.")
+            elif cluster_key == "market_strategy":
+                talking_points.append("Leverage your INFUSEmedia market research and data-driven client recommendations.")
+
+    # Cap score at 99
+    score = min(score, 99)
+
+    return {
+        "is_match": True,
+        "disqualify_reason": "",
+        "match_score": score,
+        "location_type": location_type,
+        "matched_strengths": matched_strengths,
+        "talking_points": talking_points
+    }

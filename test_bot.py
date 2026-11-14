@@ -1,0 +1,243 @@
+"""
+Self-contained Verification Test Suite.
+Validates matching filters, anti-agency heuristics, permanent contract rules, and scoring.
+"""
+
+from matcher import evaluate_job
+from database import init_db, record_job, is_job_seen, get_stats
+from notifier import build_email_content
+
+def run_tests():
+    print("=" * 60)
+    print("RUNNING JOB RADAR BOT VERIFICATION TESTS")
+    print("=" * 60)
+
+    test_cases = [
+        {
+            "name": "Target Case 1: In-House SA Product Manager (Yoco)",
+            "title": "Product Manager - Merchant Growth",
+            "company": "Yoco",
+            "location": "Cape Town, South Africa (Hybrid)",
+            "description": "We are seeking a Product Manager to drive merchant onboarding funnel optimization. Experience with SQL, A/B testing, and cross-functional teams required. Full-time permanent.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 2: In-House SA Strategy & Ops (Takealot)",
+            "title": "Strategy & Operations Analyst",
+            "company": "Takealot Group",
+            "location": "Johannesburg, South Africa",
+            "description": "Looking for a Strategy & Operations Analyst to analyze market trends, build Power BI dashboards, and work with executive leadership. Full time.",
+            "expect_match": True,
+            "min_score": 80
+        },
+        {
+            "name": "Target Case 3: Global Remote Permanent PM (GitLab)",
+            "title": "Product Manager - Analytics",
+            "company": "GitLab",
+            "location": "Remote (Worldwide / EMEA)",
+            "description": "GitLab hires anywhere in the world as permanent employees via Employer of Record. Strong data analytics, KPIs, and customer journey mapping background.",
+            "expect_match": True,
+            "min_score": 80
+        },
+        {
+            "name": "Target Case 4: Major Retail Enterprise (ShopriteX / Checkers Sixty60)",
+            "title": "Product Manager - Digital Customer Journeys",
+            "company": "Shoprite Group",
+            "location": "Cape Town, South Africa",
+            "description": "ShopriteX is hiring a Product Manager to lead customer journeys on Checkers Sixty60. Requires SQL, A/B testing, and cross-functional leadership.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 5: Major Banking Enterprise (Nedbank)",
+            "title": "Business Strategy Analyst",
+            "company": "Nedbank",
+            "location": "Sandton, Johannesburg",
+            "description": "Drive commercial strategy, operations optimization, Power BI dashboards, and executive reporting. 3+ years experience. Bachelor degree. Permanent full-time.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 6: In-House Customer Journey Specialist (Woolworths)",
+            "title": "Customer Journey & Digital Analytics Specialist",
+            "company": "Woolworths",
+            "location": "Cape Town, South Africa",
+            "description": "Optimize customer journey touchpoints across the Woolworths digital app and online store. Experience with Google Analytics, SQL, and A/B testing. 2-4 years experience.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 7: In-House Campaign Operations (MultiChoice)",
+            "title": "Campaign Manager - In-House Operations",
+            "company": "MultiChoice",
+            "location": "Randburg, Johannesburg",
+            "description": "Managing retention and growth email and digital campaigns for Showmax. Cross-functional team coordination, reporting and analytics.",
+            "expect_match": True,
+            "min_score": 80
+        },
+        {
+            "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
+            "title": "Product Operations Lead",
+            "company": "Vivid Media Digital Agency",
+            "location": "Cape Town, South Africa",
+            "description": "We are a full-service creative agency and digital marketing agency delivering client services across retail brands.",
+            "expect_match": False,
+            "disqualify_keyword": "agency"
+        },
+        {
+            "name": "Disqualification Case 2: Contract / Freelance (Strict Exclusion)",
+            "title": "Associate Product Manager",
+            "company": "TechStream US",
+            "location": "Remote (Worldwide)",
+            "description": "This is a 6-month contract role for an independent contractor / freelancer with hourly billing rate.",
+            "expect_match": False,
+            "disqualify_keyword": "contract"
+        },
+        {
+            "name": "Disqualification Case 3: Strict Zero-Sales (SDR / BDR)",
+            "title": "Sales Development Representative",
+            "company": "Enterprise Software Co",
+            "location": "Johannesburg, South Africa",
+            "description": "Outbound prospecting, booking meetings, and hitting sales quotas.",
+            "expect_match": False,
+            "disqualify_keyword": "sales"
+        },
+        {
+            "name": "Disqualification Case 4: Strict Zero-Sales (Account Executive)",
+            "title": "Commercial Account Executive - Sales",
+            "company": "Cloud Retail Solutions",
+            "location": "Cape Town, South Africa",
+            "description": "Closing deals and managing end-to-end sales pipelines.",
+            "expect_match": False,
+            "disqualify_keyword": "sales"
+        },
+        {
+            "name": "Disqualification Case 5: Executive Level (VP/Director)",
+            "title": "Vice President of Product Management",
+            "company": "Enterprise Tech",
+            "location": "Johannesburg, South Africa",
+            "description": "Seeking VP with 15+ years experience managing a department.",
+            "expect_match": False,
+            "disqualify_keyword": "seniority"
+        },
+        {
+            "name": "Disqualification Case 6: Starter Role (Junior Product Manager)",
+            "title": "Junior Product Manager",
+            "company": "Discovery",
+            "location": "Sandton, Johannesburg",
+            "description": "Entry-level starter role for candidates beginning their product career.",
+            "expect_match": False,
+            "disqualify_keyword": "starter"
+        },
+        {
+            "name": "Disqualification Case 7: Starter Role (Graduate Programme)",
+            "title": "Graduate Business Analyst",
+            "company": "Standard Bank",
+            "location": "Johannesburg, South Africa",
+            "description": "Join our 2026 Graduate Programme for fresh university graduates.",
+            "expect_match": False,
+            "disqualify_keyword": "starter"
+        },
+        {
+            "name": "Disqualification Case 8: Starter Role (Internship)",
+            "title": "Strategy & Operations Intern",
+            "company": "Takealot",
+            "location": "Cape Town",
+            "description": "6-month internship for current students and beginners.",
+            "expect_match": False,
+            "disqualify_keyword": "starter"
+        },
+        {
+            "name": "Disqualification Case 9: Excessive Experience (Requires 7+ Years)",
+            "title": "Product Operations Lead",
+            "company": "Discovery Health",
+            "location": "Sandton, Johannesburg",
+            "description": "We require a minimum of 7 years experience leading large enterprise product operations.",
+            "expect_match": False,
+            "disqualify_keyword": "experience"
+        },
+        {
+            "name": "Disqualification Case 7: Rigid Degree (CA(SA) Required)",
+            "title": "Commercial Strategy Analyst",
+            "company": "Investec",
+            "location": "Sandton, Johannesburg",
+            "description": "Financial strategy role. CA(SA) is required. Completed articles mandatory.",
+            "expect_match": False,
+            "disqualify_keyword": "degree"
+        },
+        {
+            "name": "Disqualification Case 8: Rigid Degree (Computer Science Mandatory)",
+            "title": "Technical Product Manager",
+            "company": "Fintech Lab",
+            "location": "Cape Town",
+            "description": "Must have a degree in Computer Science to qualify for consideration.",
+            "expect_match": False,
+            "disqualify_keyword": "degree"
+        },
+        {
+            "name": "Disqualification Case 9: Non-target engineering role",
+            "title": "Senior Backend Go Engineer",
+            "company": "Luno",
+            "location": "Cape Town",
+            "description": "Writing microservices in Go and Kubernetes.",
+            "expect_match": False,
+            "disqualify_keyword": "title"
+        }
+    ]
+
+    passed = 0
+    failed = 0
+
+    for idx, tc in enumerate(test_cases, 1):
+        result = evaluate_job(
+            title=tc["title"],
+            company=tc["company"],
+            location=tc["location"],
+            description=tc["description"]
+        )
+
+        matched = result["is_match"]
+        score = result.get("match_score", 0)
+
+        if matched == tc["expect_match"]:
+            if matched and score < tc.get("min_score", 0):
+                print(f"❌ Test {idx} FAILED [{tc['name']}]: Score {score} was below minimum {tc['min_score']}")
+                failed += 1
+            else:
+                print(f"✅ Test {idx} PASSED [{tc['name']}] (Matched: {matched}, Score: {score}%)")
+                if matched:
+                    print(f"   💡 Talking Points generated: {len(result.get('talking_points', []))} points")
+                passed += 1
+        else:
+            print(f"❌ Test {idx} FAILED [{tc['name']}]: Expected match={tc['expect_match']}, got {matched}. Reason: {result.get('disqualify_reason')}")
+            failed += 1
+
+    # Test Email Template Generation
+    print("\n" + "-" * 40)
+    print("Testing Email Formatter Output...")
+    sample_job = {
+        "title": "Associate Product Manager",
+        "company": "Yoco",
+        "match_score": 92,
+        "location": "Cape Town, South Africa (Remote)",
+        "url": "https://boards.greenhouse.io/yoco/jobs/123456",
+        "talking_points": [
+            "Direct match for your target entry/growth into Product Management.",
+            "Emphasize your 3+ years in SQL, Power BI, and Google Analytics modeling for global brands (Visa, Stripe).",
+            "Highlight your Remotual & Level 180 customer journey mapping and A/B funnel optimization."
+        ],
+        "matched_strengths": ["Data-driven Decision Making", "Funnel Optimization & A/B Experimentation"]
+    }
+    subj, plain, html = build_email_content(sample_job)
+    assert "92% Match" in subj
+    assert "Yoco" in subj
+    assert len(html) > 500
+    print("✅ Email template generated successfully!")
+
+    print("\n" + "=" * 60)
+    print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")
+    print("=" * 60)
+
+if __name__ == "__main__":
+    run_tests()
