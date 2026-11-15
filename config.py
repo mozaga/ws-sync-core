@@ -12,10 +12,10 @@ import os
 # --- EMAIL NOTIFICATION SETTINGS ---
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER = os.getenv("SMTP_USER", "musamdlalose1999@gmail.com")
+SMTP_USER = os.getenv("SMTP_USER", "musawenkosim19@gmail.com")
 # 16-character Google App Password (generated in Google Account > Security > App Passwords)
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-ALERT_RECIPIENT = os.getenv("ALERT_RECIPIENT", "musamdlalose1999@gmail.com")
+ALERT_RECIPIENT = os.getenv("ALERT_RECIPIENT", "musawenkosim19@gmail.com")
 
 # --- DATABASE SETTINGS ---
 DB_PATH = os.getenv("DB_PATH", "jobs.db")
