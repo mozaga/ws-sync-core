@@ -1,0 +1,52 @@
+name: Real-Time Job Radar Newsletter
+
+on:
+  schedule:
+    # Runs every 30 minutes, 24/7 in the cloud
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # Allows manual 1-click trigger from GitHub anytime
+
+permissions:
+  contents: write
+
+concurrency:
+  group: job-radar-sync
+  cancel-in-progress: false
+
+jobs:
+  scan-and-alert:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Job Radar Sweep
+        env:
+          SMTP_SERVER: smtp.gmail.com
+          SMTP_PORT: 587
+          SMTP_USER: musawenkosim19@gmail.com
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_RECIPIENT: musawenkosim19@gmail.com
+        run: |
+          python3 run.py --once
+
+      - name: Persist Seen Jobs Database
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git pull --rebase origin main || true
+          git add jobs.db
+          if git diff-index --quiet HEAD --; then
+            echo "No database changes to commit."
+          else
+            git commit -m "Update seen jobs database [skip ci]"
+            git push origin HEAD
+          fi
