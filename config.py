@@ -303,50 +303,26 @@ PERMANENT_INDICATORS = [
 # Broad cross-industry coverage: Banking, Retail/FMCG, Telecoms, Logistics, Media, and Scaleups
 TARGET_BOARDS = {
     "greenhouse": [
-        # Retail, E-Commerce, Logistics & Consumer
-        "takealot",
-        "sweepsouth",
-        "superbalist",
-        
-        # Financial Services, Banking, Payments & Insurtech
-        "yoco",
-        "luno",
-        "stitch",
-        "peachpayments",
-        "rootplatform",
-        "jumo",
-        "mukuru",
-        "offerzen",
-        "tyme",
-        "discovery",
-        
-        # Global Cross-Industry & Technology Leaders (hiring permanent in SA / EMEA)
+        # Verified active Greenhouse endpoints with SA / Worldwide hiring
         "canonical",
         "gitlab",
-        "automattic",
         "elastic",
         "godaddy",
         "remotecom",
-        "deel",
-        "oysterhr",
-        "omnipresent",
-        "gitkraken",
+        "luno",
+        "offerzen",
     ],
     "lever": [
-        # Cross-industry & Global permanent employers
-        "kraken",
+        # Verified active Lever endpoints
         "spotify",
-        "duckduckgo",
-        "buffer",
+        "kraken",
         "toptal",
     ],
     "ashby": [
-        # Modern product, analytics and operations teams
+        # Modern product & operations teams
         "linear",
         "ramp",
         "posthog",
-        "resend",
-        "retool",
     ],
 }
 
