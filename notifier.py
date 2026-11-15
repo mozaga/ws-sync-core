@@ -63,21 +63,21 @@ def build_newsletter_content(jobs: list) -> tuple[str, str, str]:
         strengths_html = "".join([f"<span style='display:inline-block; background:#f1f5f9; color:#475569; padding:3px 8px; border-radius:6px; font-size:11.5px; font-weight:600; margin:2px 4px 2px 0;'>{s}</span>" for s in strengths])
 
         card = f"""
-        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 20px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
-          <div style="padding: 16px 20px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-              <div style="display: inline-block; background: {badge_bg}; color: #ffffff; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-                {score}% Match
-              </div>
-              <h2 style="margin: 0 0 4px 0; font-size: 18px; font-weight: 700; color: #0f172a;">{title}</h2>
-              <div style="font-size: 14px; color: #64748b; font-weight: 500;">
-                <strong style="color: #1e293b;">{company}</strong> &bull; {location}
-              </div>
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 24px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
+          <div style="padding: 18px 20px; border-bottom: 1px solid #f1f5f9;">
+            <div style="display: inline-block; background: {badge_bg}; color: #ffffff; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+              {score}% Match
+            </div>
+            <h2 style="margin: 0 0 6px 0; font-size: 19px; font-weight: 700;">
+              <a href="{url}" target="_blank" style="color: #0f172a; text-decoration: none;">{title}</a>
+            </h2>
+            <div style="font-size: 14px; color: #64748b; font-weight: 500;">
+              <strong style="color: #1e293b;">{company}</strong> &bull; {location}
             </div>
           </div>
           
-          <div style="padding: 16px 20px; background: #fafafa;">
-            {f'<div style="margin-bottom: 12px;">{strengths_html}</div>' if strengths_html else ''}
+          <div style="padding: 18px 20px; background: #fafafa;">
+            {f'<div style="margin-bottom: 14px;">{strengths_html}</div>' if strengths_html else ''}
             
             <div style="background: #ffffff; border-left: 3px solid #3b82f6; padding: 12px 14px; border-radius: 4px; margin-bottom: 16px;">
               <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #1e293b; letter-spacing: 0.5px; margin-bottom: 6px;">
@@ -88,9 +88,20 @@ def build_newsletter_content(jobs: list) -> tuple[str, str, str]:
               </ul>
             </div>
 
-            <a href="{url}" target="_blank" style="display: block; text-align: center; background: #0f172a; color: #ffffff !important; padding: 11px 18px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; transition: background 0.2s;">
-              🚀 Apply on Company Careers Page &rarr;
-            </a>
+            <!-- Bulletproof Email Button Table -->
+            <table border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: separate; margin: 12px 0 6px 0;">
+              <tr>
+                <td align="center" bgcolor="#0f172a" style="border-radius: 6px; padding: 0;">
+                  <a href="{url}" target="_blank" style="display: block; padding: 13px 20px; font-size: 14px; font-weight: 700; color: #ffffff !important; text-decoration: none; border-radius: 6px;">
+                    🚀 Apply on Company Careers Page &rarr;
+                  </a>
+                </td>
+              </tr>
+            </table>
+
+            <div style="text-align: center; margin-top: 8px; font-size: 11px; color: #94a3b8; word-break: break-all;">
+              Or copy link: <a href="{url}" target="_blank" style="color: #2563eb; text-decoration: underline;">{url}</a>
+            </div>
           </div>
         </div>
         """
