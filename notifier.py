@@ -59,14 +59,27 @@ def build_newsletter_content(jobs: list) -> tuple[str, str, str]:
         # Color badge by score tier
         badge_bg = "#10b981" if score >= 90 else "#2563eb"
 
+        hours_ago = j.get("hours_ago", 0.0)
+        if hours_ago <= 3.0:
+            recency_badge = f'<div style="display: inline-block; background: #fee2e2; color: #b91c1c; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 800; text-transform: uppercase; margin-left: 6px;">🔥 Published <3h ago</div>'
+        elif hours_ago <= 12.0:
+            recency_badge = f'<div style="display: inline-block; background: #fef3c7; color: #b45309; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; margin-left: 6px;">⚡ Very Fresh ({int(hours_ago)}h ago)</div>'
+        elif hours_ago <= 24.0:
+            recency_badge = f'<div style="display: inline-block; background: #f1f5f9; color: #475569; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-left: 6px;">🕒 {int(hours_ago)}h ago</div>'
+        else:
+            recency_badge = f'<div style="display: inline-block; background: #f1f5f9; color: #64748b; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-left: 6px;">📅 {int(hours_ago/24)}d ago</div>'
+
         tp_html = "".join([f"<li style='margin-bottom: 6px; color: #334155; font-size: 13.5px; line-height: 1.45;'>{tp}</li>" for tp in talking_points])
         strengths_html = "".join([f"<span style='display:inline-block; background:#f1f5f9; color:#475569; padding:3px 8px; border-radius:6px; font-size:11.5px; font-weight:600; margin:2px 4px 2px 0;'>{s}</span>" for s in strengths])
 
         card = f"""
         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 24px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
           <div style="padding: 18px 20px; border-bottom: 1px solid #f1f5f9;">
-            <div style="display: inline-block; background: {badge_bg}; color: #ffffff; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
-              {score}% Match
+            <div style="margin-bottom: 8px;">
+              <div style="display: inline-block; background: {badge_bg}; color: #ffffff; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                {score}% Match
+              </div>
+              {recency_badge}
             </div>
             <h2 style="margin: 0 0 6px 0; font-size: 19px; font-weight: 700;">
               <a href="{url}" target="_blank" style="color: #0f172a; text-decoration: none;">{title}</a>

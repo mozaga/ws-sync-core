@@ -3,7 +3,7 @@ Greenhouse ATS Fetcher.
 Pulls real-time job openings from Greenhouse public board APIs.
 """
 
-from fetchers.base import fetch_json
+from fetchers.base import fetch_json, parse_to_epoch
 from database import generate_job_hash
 import re
 
@@ -37,6 +37,7 @@ def fetch_greenhouse_jobs(board_token: str) -> list:
         location_name = location_obj.get("name", "Remote / Unspecified")
         raw_content = item.get("content", "")
         description = strip_html(raw_content)
+        raw_updated = item.get("updated_at") or item.get("created_at")
 
         clean_job = {
             "id": generate_job_hash(board_token, title, url),
@@ -45,6 +46,7 @@ def fetch_greenhouse_jobs(board_token: str) -> list:
             "location": location_name,
             "url": url,
             "description": description,
+            "published_at": parse_to_epoch(raw_updated),
             "source": f"greenhouse:{board_token}"
         }
         jobs.append(clean_job)

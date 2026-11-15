@@ -6,6 +6,7 @@ Evaluates jobs against:
 """
 
 import re
+import time
 from config import (
     TARGET_ROLE_PATTERNS,
     DISQUALIFIED_ROLE_PATTERNS,
@@ -41,24 +42,25 @@ SKILL_CLUSTERS = {
 }
 
 
-def evaluate_job(title: str, company: str, location: str, description: str = "") -> dict:
+def evaluate_job(title: str, company: str, location: str, description: str = "", published_at: float = None) -> dict:
     """
     Evaluates a candidate job posting.
-    Returns:
-        {
-            "is_match": bool,
-            "disqualify_reason": str,
-            "match_score": int (0-100),
-            "location_type": "SA_LOCAL" | "GLOBAL_PERMANENT" | "DISQUALIFIED",
-            "matched_strengths": list[str],
-            "talking_points": list[str]
-        }
+    Enforces a strict 48-hour (2-day) freshness cap.
     """
     title_lower = title.strip().lower()
     comp_lower = company.strip().lower()
     loc_lower = location.strip().lower()
     desc_lower = description.strip().lower()
     combined_text = f"{title_lower} {comp_lower} {loc_lower} {desc_lower}"
+
+    # --- 0. HARD FILTER: 2-DAY (48-HOUR) FRESHNESS CAP ---
+    hours_ago = (time.time() - published_at) / 3600.0 if published_at else 0.0
+    if hours_ago > 48.0:
+        return {
+            "is_match": False,
+            "disqualify_reason": f"Disqualified: Older than 2 days ({round(hours_ago / 24.0, 1)} days old)",
+            "hours_ago": hours_ago
+        }
 
     # --- 1. HARD FILTER: ROLE TITLE MATCH ---
     matches_target_role = False
@@ -167,6 +169,20 @@ def evaluate_job(title: str, company: str, location: str, description: str = "")
             elif cluster_key == "market_strategy":
                 talking_points.append("Leverage your INFUSEmedia market research and data-driven client recommendations.")
 
+    # Ultra-Fresh Recency Prioritization Bonus
+    if published_at:
+        if hours_ago <= 3.0:
+            score += 20
+            talking_points.insert(0, f"🔥 ULTRA FRESH: Published {int(hours_ago*60)} mins ago — apply immediately for first-look priority!")
+        elif hours_ago <= 12.0:
+            score += 12
+            talking_points.insert(0, f"⚡ Very Fresh: Published {int(hours_ago)} hours ago.")
+        elif hours_ago <= 24.0:
+            score += 6
+            talking_points.insert(0, f"🕒 Fresh: Published {int(hours_ago)} hours ago.")
+        else:
+            talking_points.insert(0, f"📅 Published {int(hours_ago / 24)} day(s) ago.")
+
     # Cap score at 99
     score = min(score, 99)
 
@@ -174,6 +190,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "")
         "is_match": True,
         "disqualify_reason": "",
         "match_score": score,
+        "hours_ago": hours_ago,
         "location_type": location_type,
         "matched_strengths": matched_strengths,
         "talking_points": talking_points

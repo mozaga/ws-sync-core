@@ -3,6 +3,7 @@ Self-contained Verification Test Suite.
 Validates matching filters, anti-agency heuristics, permanent contract rules, and scoring.
 """
 
+import time
 from matcher import evaluate_job
 from database import init_db, record_job, is_job_seen, get_stats
 from notifier import build_newsletter_content
@@ -19,6 +20,7 @@ def run_tests():
             "company": "Yoco",
             "location": "Cape Town, South Africa (Hybrid)",
             "description": "We are seeking a Product Manager to drive merchant onboarding funnel optimization. Experience with SQL, A/B testing, and cross-functional teams required. Full-time permanent.",
+            "published_at": time.time() - 3600, # 1 hour ago
             "expect_match": True,
             "min_score": 85
         },
@@ -183,6 +185,16 @@ def run_tests():
             "description": "Writing microservices in Go and Kubernetes.",
             "expect_match": False,
             "disqualify_keyword": "title"
+        },
+        {
+            "name": "Disqualification Case 10: Older than 2 Days (3 days old)",
+            "title": "Product Manager - Digital Banking",
+            "company": "Standard Bank",
+            "location": "Johannesburg, South Africa",
+            "description": "Leading digital banking initiatives.",
+            "published_at": time.time() - (72 * 3600), # 72 hours ago
+            "expect_match": False,
+            "disqualify_keyword": "days old"
         }
     ]
 
@@ -194,7 +206,8 @@ def run_tests():
             title=tc["title"],
             company=tc["company"],
             location=tc["location"],
-            description=tc["description"]
+            description=tc["description"],
+            published_at=tc.get("published_at")
         )
 
         matched = result["is_match"]

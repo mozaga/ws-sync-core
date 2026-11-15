@@ -9,8 +9,34 @@ import urllib.error
 import ssl
 import json
 import logging
+import time
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
+
+
+def parse_to_epoch(val) -> float:
+    """Safely converts ISO strings, epoch ms, or epoch seconds into standard epoch seconds."""
+    if not val:
+        return time.time()
+    try:
+        if isinstance(val, (int, float)):
+            # If in milliseconds (> 1e11)
+            if val > 1e11:
+                return float(val) / 1000.0
+            return float(val)
+        val_str = str(val).strip()
+        if "T" in val_str:
+            clean_str = val_str.replace("Z", "+00:00")
+            dt = datetime.fromisoformat(clean_str)
+            return dt.timestamp()
+        # Fallback to integer string
+        if val_str.isdigit():
+            v = float(val_str)
+            return v / 1000.0 if v > 1e11 else v
+    except Exception:
+        pass
+    return time.time()
 
 DEFAULT_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",

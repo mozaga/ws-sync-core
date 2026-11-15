@@ -3,7 +3,7 @@ Public Remote Aggregator Fetchers.
 Pulls from zero-authentication API endpoints (Arbeitnow, RemoteOK, Himalayas).
 """
 
-from fetchers.base import fetch_json
+from fetchers.base import fetch_json, parse_to_epoch
 from database import generate_job_hash
 import re
 
@@ -38,6 +38,7 @@ def fetch_arbeitnow_jobs() -> list:
             "location": location,
             "url": url,
             "description": desc,
+            "published_at": parse_to_epoch(item.get("created_at")),
             "source": "arbeitnow"
         })
     return jobs
@@ -68,6 +69,7 @@ def fetch_remoteok_jobs() -> list:
             "location": location,
             "url": url,
             "description": desc,
+            "published_at": parse_to_epoch(item.get("epoch") or item.get("date")),
             "source": "remoteok"
         })
     return jobs

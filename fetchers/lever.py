@@ -3,7 +3,7 @@ Lever ATS Fetcher.
 Pulls real-time job openings from Lever public posting APIs.
 """
 
-from fetchers.base import fetch_json
+from fetchers.base import fetch_json, parse_to_epoch
 from database import generate_job_hash
 
 
@@ -37,6 +37,7 @@ def fetch_lever_jobs(company: str) -> list:
             "location": f"{location} ({commitment})",
             "url": url,
             "description": description,
+            "published_at": parse_to_epoch(item.get("createdAt")),
             "source": f"lever:{company}"
         }
         jobs.append(clean_job)

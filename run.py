@@ -82,10 +82,12 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
             title=job.get("title", ""),
             company=job.get("company", ""),
             location=job.get("location", ""),
-            description=job.get("description", "")
+            description=job.get("description", ""),
+            published_at=job.get("published_at")
         )
 
         job["match_score"] = evaluation.get("match_score", 0)
+        job["hours_ago"] = evaluation.get("hours_ago", 0.0)
         job["reason"] = evaluation.get("disqualify_reason", "")
         job["talking_points"] = evaluation.get("talking_points", [])
         job["matched_strengths"] = evaluation.get("matched_strengths", [])
@@ -123,9 +125,11 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
             seen_ids.add(j["id"])
             combined_to_send.append(j)
 
-    # 6. Dispatch Curated Digest if matches exist
+    # 6. Dispatch Curated Digest if matches exist (Ultra-Fresh Sorted First)
     if combined_to_send:
-        logger.info(f"Sending off-hours newsletter digest with {len(combined_to_send)} jobs (including buffered)...")
+        # Sort so that freshest (<3h, <12h) and highest-scoring roles appear at the very top
+        combined_to_send.sort(key=lambda x: (x.get("hours_ago", 999.0), -x.get("match_score", 0)))
+        logger.info(f"Sending off-hours newsletter digest with {len(combined_to_send)} jobs (freshest first)...")
         if not dry_run:
             for j in combined_to_send:
                 record_job(j)
