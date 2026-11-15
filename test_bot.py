@@ -195,6 +195,33 @@ def run_tests():
             "published_at": time.time() - (72 * 3600), # 72 hours ago
             "expect_match": False,
             "disqualify_keyword": "days old"
+        },
+        {
+            "name": "Disqualification Case 11: Foreign Location (India)",
+            "title": "Product Manager",
+            "company": "Canonical",
+            "location": "Home Based - India",
+            "description": "Leading open source initiatives.",
+            "expect_match": False,
+            "disqualify_keyword": "country-restricted"
+        },
+        {
+            "name": "Disqualification Case 12: Foreign Location (Remote, United States)",
+            "title": "Product Manager - Growth",
+            "company": "GitLab",
+            "location": "Remote, United States",
+            "description": "Growth product management.",
+            "expect_match": False,
+            "disqualify_keyword": "country-restricted"
+        },
+        {
+            "name": "Disqualification Case 13: Foreign Location (Remote, United Kingdom)",
+            "title": "Strategy & Operations Analyst",
+            "company": "Fintech Global",
+            "location": "Remote, United Kingdom",
+            "description": "Commercial strategy.",
+            "expect_match": False,
+            "disqualify_keyword": "country-restricted"
         }
     ]
 

@@ -13,7 +13,7 @@ from matcher import evaluate_job
 from notifier import send_digest_alert
 from fetchers.greenhouse import fetch_greenhouse_jobs
 from fetchers.lever import fetch_lever_jobs
-from fetchers.remote_feeds import fetch_arbeitnow_jobs, fetch_remoteok_jobs
+from fetchers.remote_feeds import fetch_arbeitnow_jobs, fetch_remoteok_jobs, fetch_remotive_jobs
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("JobRadar")
@@ -63,6 +63,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
     try:
         all_jobs.extend(fetch_arbeitnow_jobs())
         all_jobs.extend(fetch_remoteok_jobs())
+        all_jobs.extend(fetch_remotive_jobs())
     except Exception as e:
         logger.warning(f"Error fetching remote feeds: {e}")
 
@@ -125,25 +126,35 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
             seen_ids.add(j["id"])
             combined_to_send.append(j)
 
-    # 6. Dispatch Curated Digest if matches exist (Ultra-Fresh Sorted First)
+    # 6. Dispatch Curated Digest if matches exist (Ultra-Fresh Sorted First & Company Diversity)
     if combined_to_send:
         # Sort so that freshest (<3h, <12h) and highest-scoring roles appear at the very top
         combined_to_send.sort(key=lambda x: (x.get("hours_ago", 999.0), -x.get("match_score", 0)))
-        logger.info(f"Sending off-hours newsletter digest with {len(combined_to_send)} jobs (freshest first)...")
+
+        # Company Diversity Cap: Max 2 roles per company to prevent a single company from dominating
+        diverse_jobs = []
+        company_counts = {}
+        for j in combined_to_send:
+            comp_key = j.get("company", "").strip().lower()
+            if company_counts.get(comp_key, 0) < 2:
+                diverse_jobs.append(j)
+                company_counts[comp_key] = company_counts.get(comp_key, 0) + 1
+
+        logger.info(f"Sending off-hours newsletter digest with {len(diverse_jobs)} diverse jobs (capped at 2/company)...")
         if not dry_run:
-            for j in combined_to_send:
+            for j in diverse_jobs:
                 record_job(j)
 
-            send_digest_alert(combined_to_send)
+            send_digest_alert(diverse_jobs)
 
-            for j in combined_to_send:
+            for j in diverse_jobs:
                 mark_notified(j["id"])
         else:
-            print(f"[DRY-RUN] Would send newsletter digest for {len(combined_to_send)} jobs.")
+            print(f"[DRY-RUN] Would send newsletter digest for {len(diverse_jobs)} jobs.")
+        return len(diverse_jobs)
     else:
         logger.info("No new qualified matches this sweep. Inbox kept clean.")
-
-    return len(combined_to_send)
+        return 0
 
 
 def main():

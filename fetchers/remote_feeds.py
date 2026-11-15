@@ -73,3 +73,32 @@ def fetch_remoteok_jobs() -> list:
             "source": "remoteok"
         })
     return jobs
+
+
+def fetch_remotive_jobs() -> list:
+    """Fetches real-time jobs from Remotive public API with candidate locations."""
+    url = "https://remotive.com/api/remote-jobs?limit=100"
+    data = fetch_json(url)
+    if not data or "jobs" not in data:
+        return []
+
+    jobs = []
+    for item in data.get("jobs", []):
+        company = item.get("company_name", "Unknown")
+        title = item.get("title", "")
+        url = item.get("url", "")
+        req_location = item.get("candidate_required_location", "Worldwide")
+        location = f"Remote ({req_location})"
+        desc = strip_html(item.get("description", ""))
+
+        jobs.append({
+            "id": generate_job_hash(company, title, url),
+            "company": company,
+            "title": title,
+            "location": location,
+            "url": url,
+            "description": desc,
+            "published_at": parse_to_epoch(item.get("publication_date")),
+            "source": "remotive"
+        })
+    return jobs

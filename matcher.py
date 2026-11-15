@@ -13,7 +13,8 @@ from config import (
     EXPERIENCE_DISQUALIFIER_PATTERNS,
     RIGID_DEGREE_DISQUALIFIERS,
     SA_LOCATION_KEYWORDS,
-    GLOBAL_REMOTE_KEYWORDS,
+    TRUE_GLOBAL_REMOTE_KEYWORDS,
+    FOREIGN_LOCATION_DISQUALIFIERS,
     AGENCY_DISQUALIFIERS,
     CONTRACT_DISQUALIFIERS,
     SALES_DISQUALIFIERS,
@@ -107,12 +108,24 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         if agency_term in comp_lower or agency_term in desc_lower[:600]:
             return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
 
-    # --- 3. HARD FILTER: LOCATION & PERMANENT CONTRACT RULES ---
-    is_sa_local = any(kw in loc_lower or kw in desc_lower[:300] for kw in SA_LOCATION_KEYWORDS)
-    is_global_remote = any(kw in loc_lower or kw in desc_lower[:300] for kw in GLOBAL_REMOTE_KEYWORDS)
+    # --- 3. HARD FILTER: STRICT LOCATION RULES ---
+    is_sa_local = any(kw in loc_lower for kw in SA_LOCATION_KEYWORDS)
 
-    if not is_sa_local and not is_global_remote:
-        return {"is_match": False, "disqualify_reason": "Location outside South Africa / not remote worldwide"}
+    # Immediately disqualify any role tied to a specific foreign country
+    has_foreign_restriction = False
+    for f_country in FOREIGN_LOCATION_DISQUALIFIERS:
+        if re.search(r'\b' + re.escape(f_country) + r'\b', loc_lower):
+            has_foreign_restriction = True
+            break
+
+    if has_foreign_restriction and not is_sa_local:
+        return {"is_match": False, "disqualify_reason": f"Disqualified: Country-restricted location ('{location}')"}
+
+    # Only accept if located in South Africa OR explicitly verified true global/worldwide
+    is_true_global = any(kw in loc_lower for kw in TRUE_GLOBAL_REMOTE_KEYWORDS)
+
+    if not is_sa_local and not is_true_global:
+        return {"is_match": False, "disqualify_reason": f"Disqualified: Location is not in South Africa or true worldwide remote ('{location}')"}
 
     location_type = "SA_LOCAL" if is_sa_local else "GLOBAL_PERMANENT"
 
@@ -146,7 +159,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     if is_sa_local:
         score += 10
         talking_points.append("Direct South Africa employer/hub (High priority callback rate).")
-    elif is_global_remote and is_explicit_permanent:
+    elif is_true_global and is_explicit_permanent:
         score += 8
         talking_points.append("Verified global permanent remote opportunity (EOR / Direct Hire).")
 
