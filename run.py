@@ -6,6 +6,7 @@ Scans ATS boards & remote feeds, collects new matches, and delivers a curated ne
 import time
 import argparse
 import logging
+from datetime import datetime, timedelta
 from config import TARGET_BOARDS
 from database import init_db, is_job_seen, record_job, mark_notified, get_stats
 from matcher import evaluate_job
@@ -18,9 +19,26 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("JobRadar")
 
 
-def run_single_scan(dry_run: bool = False):
+def is_office_hours_blackout() -> bool:
+    """
+    Checks if current South African Standard Time (SAST = UTC+2)
+    falls within office hours: 07:30 AM to 17:00 PM.
+    Returns True if emails should be suppressed to maintain 100% office privacy.
+    """
+    # SAST is UTC+2
+    sast_now = datetime.utcnow() + timedelta(hours=2)
+    time_decimal = sast_now.hour + (sast_now.minute / 60.0)
+    
+    # Blackout window: 07:30 (7.5) to 17:00 (17.0)
+    if 7.5 <= time_decimal < 17.0:
+        return True
+    return False
+
+
+def run_single_scan(dry_run: bool = False, force_send: bool = False):
     """
     Executes one complete pass over all targets and sends a curated digest.
+    Suppresses email alerts during office hours (07:30 - 17:00 SAST).
     """
     logger.info("Starting job radar scan across Greenhouse, Lever, and Remote feeds...")
     all_jobs = []
@@ -80,24 +98,48 @@ def run_single_scan(dry_run: bool = False):
             job["notified"] = 0
             record_job(job)
 
-    # 5. Dispatch Curated Digest if new matches exist
-    if newly_qualified_jobs:
-        logger.info(f"Sending newsletter digest with {len(newly_qualified_jobs)} newly discovered jobs...")
-        if not dry_run:
+    # 5. Check Office Blackout Window (07:30 to 17:00 SAST)
+    in_blackout = is_office_hours_blackout() and not force_send
+
+    if in_blackout:
+        if newly_qualified_jobs:
+            logger.info(f"🔒 Office hours blackout active (07:30 - 17:00 SAST). Buffering {len(newly_qualified_jobs)} matches silently without email.")
             for j in newly_qualified_jobs:
-                j["notified"] = 1
+                j["notified"] = 0
+                record_job(j)
+        else:
+            logger.info("🔒 Office hours blackout active. No new jobs found. Silent mode.")
+        return len(newly_qualified_jobs)
+
+    # Outside office hours: Gather any newly found jobs + any buffered daytime jobs
+    from database import get_unnotified_matches
+    buffered_jobs = get_unnotified_matches()
+    
+    # Merge newly qualified with buffered (avoiding duplicates)
+    seen_ids = set()
+    combined_to_send = []
+    for j in newly_qualified_jobs + buffered_jobs:
+        if j["id"] not in seen_ids:
+            seen_ids.add(j["id"])
+            combined_to_send.append(j)
+
+    # 6. Dispatch Curated Digest if matches exist
+    if combined_to_send:
+        logger.info(f"Sending off-hours newsletter digest with {len(combined_to_send)} jobs (including buffered)...")
+        if not dry_run:
+            for j in combined_to_send:
                 record_job(j)
 
-            send_digest_alert(newly_qualified_jobs)
+            send_digest_alert(combined_to_send)
 
-            for j in newly_qualified_jobs:
+            for j in combined_to_send:
                 mark_notified(j["id"])
         else:
-            print(f"[DRY-RUN] Would send newsletter digest for {len(newly_qualified_jobs)} jobs.")
+            print(f"[DRY-RUN] Would send newsletter digest for {len(combined_to_send)} jobs.")
     else:
         logger.info("No new qualified matches this sweep. Inbox kept clean.")
 
-    return len(newly_qualified_jobs)
+    return len(combined_to_send)
 
 
 def main():
@@ -105,6 +147,7 @@ def main():
     parser.add_argument("--once", action="store_true", help="Run a single scan and exit")
     parser.add_argument("--interval", type=int, default=30, help="Polling interval in minutes (default: 30)")
     parser.add_argument("--dry-run", action="store_true", help="Scan without sending emails or updating notifications")
+    parser.add_argument("--force-send", action="store_true", help="Bypass office hours blackout filter (for testing)")
     parser.add_argument("--stats", action="store_true", help="Display current tracking database stats")
     args = parser.parse_args()
 
@@ -119,12 +162,12 @@ def main():
         return
 
     if args.once:
-        run_single_scan(dry_run=args.dry_run)
+        run_single_scan(dry_run=args.dry_run, force_send=args.force_send)
     else:
         logger.info(f"Bot started in newsletter daemon mode. Polling every {args.interval} minutes.")
         while True:
             try:
-                run_single_scan(dry_run=args.dry_run)
+                run_single_scan(dry_run=args.dry_run, force_send=args.force_send)
             except Exception as e:
                 logger.error(f"Unexpected error during scan cycle: {e}")
             logger.info(f"Sleeping for {args.interval} minutes until next newsletter digest sweep...")

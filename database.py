@@ -88,6 +88,30 @@ def mark_notified(job_id: str):
     conn.close()
 
 
+def get_unnotified_matches() -> list:
+    """Retrieves all qualified matches that were buffered during office blackout hours."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM seen_jobs WHERE match_score >= 50 AND notified = 0 ORDER BY match_score DESC")
+    rows = cursor.fetchall()
+    jobs = []
+    for r in rows:
+        jobs.append({
+            "id": r["id"],
+            "company": r["company"],
+            "title": r["title"],
+            "location": r["location"],
+            "url": r["url"],
+            "source": r["source"],
+            "match_score": r["match_score"],
+            "reason": r["reason"],
+            "talking_points": ["Queued during daytime office hours for privacy.", "Direct match for your analytics & strategy background."],
+            "matched_strengths": ["In-House Opportunity", "Discreet Queue"]
+        })
+    conn.close()
+    return jobs
+
+
 def get_stats() -> dict:
     conn = get_db_connection()
     cursor = conn.cursor()
