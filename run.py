@@ -13,7 +13,12 @@ from matcher import evaluate_job
 from notifier import send_digest_alert
 from fetchers.greenhouse import fetch_greenhouse_jobs
 from fetchers.lever import fetch_lever_jobs
-from fetchers.remote_feeds import fetch_arbeitnow_jobs, fetch_remoteok_jobs, fetch_remotive_jobs
+from fetchers.remote_feeds import (
+    fetch_arbeitnow_jobs,
+    fetch_remoteok_jobs,
+    fetch_remotive_jobs,
+    fetch_jobicy_jobs
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("JobRadar")
@@ -22,14 +27,20 @@ logger = logging.getLogger("JobRadar")
 def is_office_hours_blackout() -> bool:
     """
     Checks if current South African Standard Time (SAST = UTC+2)
-    falls within office hours: 07:30 AM to 17:00 PM.
+    falls within office hours: 07:30 AM to 17:00 PM on weekdays (Mon-Fri).
     Returns True if emails should be suppressed to maintain 100% office privacy.
+    Weekends (Saturday & Sunday) run freely with zero suppression.
     """
     # SAST is UTC+2
     sast_now = datetime.utcnow() + timedelta(hours=2)
+
+    # Weekends (Saturday=5, Sunday=6) never have office hours blackout
+    if sast_now.weekday() in (5, 6):
+        return False
+
     time_decimal = sast_now.hour + (sast_now.minute / 60.0)
     
-    # Blackout window: 07:30 (7.5) to 17:00 (17.0)
+    # Blackout window on weekdays: 07:30 (7.5) to 17:00 (17.0)
     if 7.5 <= time_decimal < 17.0:
         return True
     return False
@@ -64,6 +75,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         all_jobs.extend(fetch_arbeitnow_jobs())
         all_jobs.extend(fetch_remoteok_jobs())
         all_jobs.extend(fetch_remotive_jobs())
+        all_jobs.extend(fetch_jobicy_jobs())
     except Exception as e:
         logger.warning(f"Error fetching remote feeds: {e}")
 

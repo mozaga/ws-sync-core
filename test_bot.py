@@ -291,6 +291,23 @@ def run_tests():
     assert "Opportunity Digest" in html
     print("✅ Newsletter Digest template generated successfully!")
 
+    # Verify Office Hours Blackout weekend immunity
+    from run import is_office_hours_blackout
+    from datetime import datetime
+    import unittest.mock as mock
+    
+    # Simulate Sunday midday (12:00 SAST) -> Should NEVER blackout on weekend
+    with mock.patch("run.datetime") as mock_dt:
+        mock_dt.utcnow.return_value = datetime(2026, 11, 15, 10, 0) # Sunday 12:00 SAST
+        assert is_office_hours_blackout() is False, "Sunday should NOT be blacked out"
+    print("✅ Weekend blackout immunity verified (Sunday delivers freely)!")
+
+    # Simulate Monday midday (12:00 SAST) -> Should blackout on weekday
+    with mock.patch("run.datetime") as mock_dt:
+        mock_dt.utcnow.return_value = datetime(2026, 11, 16, 10, 0) # Monday 12:00 SAST
+        assert is_office_hours_blackout() is True, "Monday office hours should be blacked out"
+    print("✅ Weekday office hours blackout verified (Monday daytime is silenced)!")
+
     print("\n" + "=" * 60)
     print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")
     print("=" * 60)

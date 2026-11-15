@@ -7,6 +7,7 @@ Evaluates jobs against:
 
 import re
 import time
+from datetime import datetime
 from config import (
     TARGET_ROLE_PATTERNS,
     DISQUALIFIED_ROLE_PATTERNS,
@@ -54,12 +55,16 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     desc_lower = description.strip().lower()
     combined_text = f"{title_lower} {comp_lower} {loc_lower} {desc_lower}"
 
-    # --- 0. HARD FILTER: 2-DAY (48-HOUR) FRESHNESS CAP ---
+    # --- 0. HARD FILTER: SMART FRESHNESS CAP ---
+    # 48 hours on normal weekdays; 72 hours over weekends/Mondays to bridge the Sat/Sun pause
+    is_weekend_bridge = datetime.utcnow().weekday() in (6, 0)
+    max_allowed_hours = 72.0 if is_weekend_bridge else 48.0
+
     hours_ago = (time.time() - published_at) / 3600.0 if published_at else 0.0
-    if hours_ago > 48.0:
+    if hours_ago > max_allowed_hours:
         return {
             "is_match": False,
-            "disqualify_reason": f"Disqualified: Older than 2 days ({round(hours_ago / 24.0, 1)} days old)",
+            "disqualify_reason": f"Disqualified: Older than {int(max_allowed_hours/24)} days ({round(hours_ago / 24.0, 1)} days old)",
             "hours_ago": hours_ago
         }
 

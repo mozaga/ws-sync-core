@@ -65,15 +65,17 @@ def make_request(url: str, headers: dict = None, timeout: int = 10):
                 encoding = response.headers.get_content_charset() or "utf-8"
                 raw_data = response.read()
                 return raw_data.decode(encoding, errors="replace")
-        except ssl.SSLError:
-            if not use_unverified:
-                continue
-            logger.warning(f"SSL error accessing {url}")
-            return None
         except urllib.error.HTTPError as e:
             logger.warning(f"HTTP {e.code} for {url}")
             return None
+        except (ssl.SSLError, urllib.error.URLError) as e:
+            if not use_unverified:
+                continue
+            logger.warning(f"SSL/Network error accessing {url}: {e}")
+            return None
         except Exception as e:
+            if not use_unverified:
+                continue
             logger.warning(f"Request failed for {url}: {e}")
             return None
 

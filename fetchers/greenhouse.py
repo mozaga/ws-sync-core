@@ -17,16 +17,13 @@ def strip_html(html_text: str) -> str:
 def fetch_greenhouse_jobs(board_token: str) -> list:
     """
     Fetches all open positions for a company board token on Greenhouse.
-    Example: 'yoco', 'luno', 'stitch', 'canonical'
+    Example: 'canonical', 'gitlab', 'elastic'
     """
     url = f"https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true"
     data = fetch_json(url)
     
     if not data or "jobs" not in data:
-        # Fallback without content parameter if content=true is restricted
-        data = fetch_json(f"https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs")
-        if not data or "jobs" not in data:
-            return []
+        return []
 
     jobs = []
     for item in data.get("jobs", []):

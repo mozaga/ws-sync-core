@@ -102,3 +102,32 @@ def fetch_remotive_jobs() -> list:
             "source": "remotive"
         })
     return jobs
+
+
+def fetch_jobicy_jobs() -> list:
+    """Fetches real-time jobs from Jobicy public API."""
+    url = "https://jobicy.com/api/v2/remote-jobs?count=50"
+    data = fetch_json(url)
+    if not data or "jobs" not in data:
+        return []
+
+    jobs = []
+    for item in data.get("jobs", []):
+        company = item.get("companyName", "Unknown")
+        title = item.get("jobTitle", "")
+        url = item.get("url", "")
+        geo = item.get("jobGeo", "Anywhere")
+        location = f"Remote ({geo})"
+        desc = strip_html(item.get("jobDescription", ""))
+
+        jobs.append({
+            "id": generate_job_hash(company, title, url),
+            "company": company,
+            "title": title,
+            "location": location,
+            "url": url,
+            "description": desc,
+            "published_at": parse_to_epoch(item.get("pubDate")),
+            "source": "jobicy"
+        })
+    return jobs
