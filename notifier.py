@@ -1,50 +1,102 @@
 """
-Email Notification Dispatcher.
-Formats high-priority alert emails and sends them via Gmail SMTP.
-Gracefully falls back to rich console output when SMTP credentials are not yet configured.
+Email Notification Dispatcher - Newsletter & Executive Digest.
+Formats multi-opportunity curated newsletters and dispatches via Gmail SMTP.
+Gracefully falls back to terminal previews when credentials are unset.
 """
 
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from datetime import datetime
 import logging
 from config import SMTP_SERVER, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, ALERT_RECIPIENT
 
 logger = logging.getLogger(__name__)
 
 
-def build_email_content(job: dict) -> tuple[str, str, str]:
+def build_newsletter_content(jobs: list) -> tuple[str, str, str]:
     """
-    Constructs subject line, plain text body, and responsive HTML body.
+    Constructs an executive, newsletter-style digest from a batch of matched jobs.
     """
-    company = job.get("company", "Company")
-    title = job.get("title", "Role")
-    score = job.get("match_score", 85)
-    location = job.get("location", "South Africa / Remote")
-    url = job.get("url", "#")
-    talking_points = job.get("talking_points", [])
-    strengths = job.get("matched_strengths", [])
+    count = len(jobs)
+    top_score = max(j.get("match_score", 0) for j in jobs) if jobs else 0
+    now_str = datetime.now().strftime("%d %b %Y, %H:%M")
 
-    subject = f"🎯 [{score}% Match] {title} @ {company}"
+    subject = f"📬 [Job Radar Digest] {count} New Qualified In-House {'Role' if count == 1 else 'Roles'} (Top: {top_score}%)"
 
     # Plain text version
     text_lines = [
-        f"NEW JOB ALERT: {title} at {company}",
-        f"Match Score: {score}%",
-        f"Location: {location}",
-        f"Direct Link: {url}",
-        "",
-        "WHY YOUR RESUME FITS:",
+        f"MUSA'S JOB RADAR DIGEST - {now_str}",
+        "=" * 60,
+        f"Found {count} new high-match, in-house permanent opportunity/ies.",
+        "Filters: No Agencies | No Sales | Experienced (~2-5 yrs) | In-House Only",
+        "=" * 60,
+        ""
     ]
-    for tp in talking_points:
-        text_lines.append(f" - {tp}")
-    text_lines.append("")
-    text_lines.append("APPLY FAST: Open roles receive 80% of human views in the first 2-3 hours.")
+
+    for idx, j in enumerate(jobs, 1):
+        text_lines.append(f"{idx}. {j.get('title')} @ {j.get('company')} ({j.get('match_score')}%)")
+        text_lines.append(f"   Location: {j.get('location')}")
+        text_lines.append(f"   Apply: {j.get('url')}")
+        text_lines.append("   Why You Fit:")
+        for tp in j.get("talking_points", []):
+            text_lines.append(f"    - {tp}")
+        text_lines.append("-" * 40)
+
     plain_text = "\n".join(text_lines)
 
-    # HTML formatted email
-    tp_html = "".join([f"<li style='margin-bottom: 8px;'>{tp}</li>" for tp in talking_points])
-    strengths_html = "".join([f"<span style='display:inline-block; background:#e0f2fe; color:#0369a1; padding:4px 10px; border-radius:12px; font-size:12px; margin:2px 4px 2px 0;'>{s}</span>" for s in strengths])
+    # HTML Newsletter formatting
+    cards_html = []
+    for j in jobs:
+        score = j.get("match_score", 85)
+        title = j.get("title", "Role")
+        company = j.get("company", "Company")
+        location = j.get("location", "South Africa / Remote")
+        url = j.get("url", "#")
+        talking_points = j.get("talking_points", [])
+        strengths = j.get("matched_strengths", [])
+
+        # Color badge by score tier
+        badge_bg = "#10b981" if score >= 90 else "#2563eb"
+
+        tp_html = "".join([f"<li style='margin-bottom: 6px; color: #334155; font-size: 13.5px; line-height: 1.45;'>{tp}</li>" for tp in talking_points])
+        strengths_html = "".join([f"<span style='display:inline-block; background:#f1f5f9; color:#475569; padding:3px 8px; border-radius:6px; font-size:11.5px; font-weight:600; margin:2px 4px 2px 0;'>{s}</span>" for s in strengths])
+
+        card = f"""
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 20px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
+          <div style="padding: 16px 20px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+              <div style="display: inline-block; background: {badge_bg}; color: #ffffff; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+                {score}% Match
+              </div>
+              <h2 style="margin: 0 0 4px 0; font-size: 18px; font-weight: 700; color: #0f172a;">{title}</h2>
+              <div style="font-size: 14px; color: #64748b; font-weight: 500;">
+                <strong style="color: #1e293b;">{company}</strong> &bull; {location}
+              </div>
+            </div>
+          </div>
+          
+          <div style="padding: 16px 20px; background: #fafafa;">
+            {f'<div style="margin-bottom: 12px;">{strengths_html}</div>' if strengths_html else ''}
+            
+            <div style="background: #ffffff; border-left: 3px solid #3b82f6; padding: 12px 14px; border-radius: 4px; margin-bottom: 16px;">
+              <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #1e293b; letter-spacing: 0.5px; margin-bottom: 6px;">
+                💡 Why Your Profile Fits:
+              </div>
+              <ul style="margin: 0; padding-left: 18px;">
+                {tp_html}
+              </ul>
+            </div>
+
+            <a href="{url}" target="_blank" style="display: block; text-align: center; background: #0f172a; color: #ffffff !important; padding: 11px 18px; border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; transition: background 0.2s;">
+              🚀 Apply on Company Careers Page &rarr;
+            </a>
+          </div>
+        </div>
+        """
+        cards_html.append(card)
+
+    all_cards = "\n".join(cards_html)
 
     html = f"""
     <!DOCTYPE html>
@@ -52,45 +104,54 @@ def build_email_content(job: dict) -> tuple[str, str, str]:
     <head>
       <meta charset="utf-8">
       <style>
-        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 20px; color: #1e293b; }}
-        .card {{ max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }}
-        .header {{ background: #0f172a; padding: 24px; color: #ffffff; }}
-        .score-badge {{ background: #10b981; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 700; display: inline-block; margin-bottom: 12px; }}
-        .title {{ font-size: 22px; font-weight: 700; margin: 0 0 6px 0; color: #ffffff; }}
-        .company {{ font-size: 16px; color: #94a3b8; margin: 0; }}
-        .body {{ padding: 24px; }}
-        .meta-row {{ margin-bottom: 16px; font-size: 14px; color: #475569; }}
-        .btn {{ display: block; text-align: center; background: #2563eb; color: #ffffff !important; padding: 14px 24px; border-radius: 8px; font-size: 16px; font-weight: 600; text-decoration: none; margin: 24px 0 16px 0; }}
-        .tips {{ background: #f1f5f9; border-left: 4px solid #3b82f6; padding: 16px; border-radius: 4px; margin-top: 20px; }}
-        .tips-title {{ font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }}
-        ul {{ margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #334155; }}
+        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 24px 12px; color: #0f172a; }}
+        .container {{ max-width: 620px; margin: 0 auto; }}
+        .header {{ background: #0f172a; border-radius: 12px 12px 0 0; padding: 28px 24px; color: #ffffff; }}
+        .badge-bar {{ font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; font-weight: 700; margin-bottom: 8px; }}
+        .title {{ font-size: 24px; font-weight: 800; margin: 0 0 8px 0; letter-spacing: -0.5px; }}
+        .subtitle {{ font-size: 13.5px; color: #cbd5e1; margin: 0; line-height: 1.5; }}
+        .stats-grid {{ display: table; width: 100%; background: #1e293b; border-radius: 0 0 12px 12px; margin-bottom: 24px; }}
+        .stat-cell {{ display: table-cell; padding: 12px 20px; width: 33.33%; border-right: 1px solid #334155; }}
+        .stat-cell:last-child {{ border-right: none; }}
+        .stat-num {{ font-size: 16px; font-weight: 800; color: #38bdf8; margin-bottom: 2px; }}
+        .stat-label {{ font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; }}
+        .footer {{ text-align: center; font-size: 12px; color: #94a3b8; padding: 20px; }}
       </style>
     </head>
     <body>
-      <div class="card">
+      <div class="container">
+        <!-- Header -->
         <div class="header">
-          <div class="score-badge">{score}% Match Score</div>
-          <h1 class="title">{title}</h1>
-          <p class="company">{company} &bull; {location}</p>
-        </div>
-        <div class="body">
-          <div class="meta-row">
-            <strong>Matched Strengths:</strong><br>
-            <div style="margin-top: 6px;">{strengths_html if strengths_html else '<span>Product & Strategy Match</span>'}</div>
-          </div>
-
-          <div class="tips">
-            <div class="tips-title">💡 Why Musa Fits This Role:</div>
-            <ul>
-              {tp_html}
-            </ul>
-          </div>
-
-          <a href="{url}" target="_blank" class="btn">🚀 Apply Now (Direct Application Link)</a>
-
-          <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">
-            Sent by Musa's Job Radar Bot &bull; Filtered for In-House & Permanent Roles
+          <div class="badge-bar">Intelligence Radar &bull; {now_str}</div>
+          <h1 class="title">Opportunity Digest</h1>
+          <p class="subtitle">
+            Curated in-house roles calibrated for your 3+ years in analytics, strategy, and customer journey optimization.
           </p>
+        </div>
+
+        <!-- Metric Summary Bar -->
+        <div class="stats-grid">
+          <div class="stat-cell">
+            <div class="stat-num">{count} New</div>
+            <div class="stat-label">Qualified Roles</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-num">{top_score}%</div>
+            <div class="stat-label">Top Relevance</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-num">In-House</div>
+            <div class="stat-label">100% Non-Agency</div>
+          </div>
+        </div>
+
+        <!-- Job Cards -->
+        {all_cards}
+
+        <!-- Footer -->
+        <div class="footer">
+          <p style="margin: 0 0 6px 0;"><strong>Musa's 30-Minute Job Radar</strong> &bull; Zero Sales &bull; Permanent Only</p>
+          <p style="margin: 0; font-size: 11px; color: #cbd5e1;">Sent to {ALERT_RECIPIENT}</p>
         </div>
       </div>
     </body>
@@ -99,17 +160,19 @@ def build_email_content(job: dict) -> tuple[str, str, str]:
     return subject, plain_text, html
 
 
-def send_job_alert(job: dict) -> bool:
+def send_digest_alert(jobs: list) -> bool:
     """
-    Sends the job alert to Musa's email.
-    If SMTP_PASSWORD is not configured, logs the alert formatted to the console.
+    Dispatches the newsletter digest containing newly discovered matches.
     """
-    subject, plain_text, html = build_email_content(job)
+    if not jobs:
+        logger.info("No jobs to include in digest.")
+        return True
+
+    subject, plain_text, html = build_newsletter_content(jobs)
 
     if not SMTP_PASSWORD:
-        # Fallback console display
         print("\n" + "=" * 65)
-        print("🔔 [SIMULATED EMAIL ALERT] (Set SMTP_PASSWORD to send to Gmail)")
+        print("🔔 [SIMULATED NEWSLETTER DIGEST] (Set SMTP_PASSWORD to send to Gmail)")
         print(f"TO: {ALERT_RECIPIENT}")
         print(f"SUBJECT: {subject}")
         print("-" * 65)
@@ -120,7 +183,7 @@ def send_job_alert(job: dict) -> bool:
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = subject
-        msg["From"] = f"Job Radar <{SMTP_USER}>"
+        msg["From"] = f"Job Radar Digest <{SMTP_USER}>"
         msg["To"] = ALERT_RECIPIENT
 
         part1 = MIMEText(plain_text, "plain")
@@ -135,10 +198,10 @@ def send_job_alert(job: dict) -> bool:
             server.login(SMTP_USER, SMTP_PASSWORD)
             server.sendmail(SMTP_USER, ALERT_RECIPIENT, msg.as_string())
 
-        logger.info(f"Successfully emailed alert for '{job.get('title')}' at {job.get('company')}")
-        print(f"✉️  Email alert sent to {ALERT_RECIPIENT}: {job.get('title')} @ {job.get('company')}")
+        logger.info(f"Successfully emailed digest with {len(jobs)} jobs to {ALERT_RECIPIENT}")
+        print(f"📬 Newsletter digest with {len(jobs)} jobs sent to {ALERT_RECIPIENT}!")
         return True
     except Exception as e:
-        logger.error(f"Failed to send email via SMTP: {e}")
-        print(f"❌ Failed to dispatch email: {e}")
+        logger.error(f"Failed to dispatch digest email via SMTP: {e}")
+        print(f"❌ Failed to dispatch digest email: {e}")
         return False

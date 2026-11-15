@@ -5,7 +5,7 @@ Validates matching filters, anti-agency heuristics, permanent contract rules, an
 
 from matcher import evaluate_job
 from database import init_db, record_job, is_job_seen, get_stats
-from notifier import build_email_content
+from notifier import build_newsletter_content
 
 def run_tests():
     print("=" * 60)
@@ -213,27 +213,43 @@ def run_tests():
             print(f"❌ Test {idx} FAILED [{tc['name']}]: Expected match={tc['expect_match']}, got {matched}. Reason: {result.get('disqualify_reason')}")
             failed += 1
 
-    # Test Email Template Generation
+    # Test Newsletter Digest Template Generation
     print("\n" + "-" * 40)
-    print("Testing Email Formatter Output...")
-    sample_job = {
-        "title": "Associate Product Manager",
-        "company": "Yoco",
-        "match_score": 92,
-        "location": "Cape Town, South Africa (Remote)",
-        "url": "https://boards.greenhouse.io/yoco/jobs/123456",
-        "talking_points": [
-            "Direct match for your target entry/growth into Product Management.",
-            "Emphasize your 3+ years in SQL, Power BI, and Google Analytics modeling for global brands (Visa, Stripe).",
-            "Highlight your Remotual & Level 180 customer journey mapping and A/B funnel optimization."
-        ],
-        "matched_strengths": ["Data-driven Decision Making", "Funnel Optimization & A/B Experimentation"]
-    }
-    subj, plain, html = build_email_content(sample_job)
-    assert "92% Match" in subj
-    assert "Yoco" in subj
-    assert len(html) > 500
-    print("✅ Email template generated successfully!")
+    print("Testing Newsletter Digest Formatter Output...")
+    sample_jobs = [
+        {
+            "title": "Product Manager - Merchant Growth",
+            "company": "Yoco",
+            "match_score": 93,
+            "location": "Cape Town, South Africa (Remote)",
+            "url": "https://boards.greenhouse.io/yoco/jobs/123456",
+            "talking_points": [
+                "Direct match for your target entry/growth into Product Management.",
+                "Emphasize your 3+ years in SQL, Power BI, and Google Analytics modeling for global brands (Visa, Stripe).",
+                "Highlight your Remotual & Level 180 customer journey mapping and A/B funnel optimization."
+            ],
+            "matched_strengths": ["Data-driven Decision Making", "Funnel Optimization & A/B Experimentation"]
+        },
+        {
+            "title": "Customer Journey & Analytics Specialist",
+            "company": "Woolworths",
+            "match_score": 92,
+            "location": "Cape Town, South Africa",
+            "url": "https://careers.woolworths.co.za/jobs/987654",
+            "talking_points": [
+                "Directly leverages your 3+ years in analytics, customer journey mapping, and campaign optimization.",
+                "Direct South Africa employer/hub (High priority callback rate)."
+            ],
+            "matched_strengths": ["Customer Journey Mapping", "Digital Analytics"]
+        }
+    ]
+    subj, plain, html = build_newsletter_content(sample_jobs)
+    assert "2 New Qualified In-House Roles" in subj
+    assert "93%" in subj
+    assert "Yoco" in html
+    assert "Woolworths" in html
+    assert "Opportunity Digest" in html
+    print("✅ Newsletter Digest template generated successfully!")
 
     print("\n" + "=" * 60)
     print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")
