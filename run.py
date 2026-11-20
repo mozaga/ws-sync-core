@@ -13,7 +13,10 @@ from matcher import evaluate_job
 from notifier import send_digest_alert
 from fetchers.greenhouse import fetch_greenhouse_jobs
 from fetchers.lever import fetch_lever_jobs
+from fetchers.ashby import fetch_ashby_jobs
 from fetchers.linkedin_sa import fetch_linkedin_sa_jobs
+from fetchers.pnet import fetch_pnet_jobs
+from fetchers.careerjunction import fetch_careerjunction_jobs
 from fetchers.remote_feeds import (
     fetch_arbeitnow_jobs,
     fetch_remoteok_jobs,
@@ -71,11 +74,29 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         except Exception as e:
             logger.warning(f"Error fetching Lever board '{comp}': {e}")
 
-    # 3. Scrape LinkedIn South Africa (Multi-track: Strategy, Ops, Business Analysis, Comms, CX, Marketing, Analytics, Product)
+    # 2B. Scrape Ashby boards
+    for board in TARGET_BOARDS.get("ashby", []):
+        try:
+            jobs = fetch_ashby_jobs(board)
+            all_jobs.extend(jobs)
+        except Exception as e:
+            logger.warning(f"Error fetching Ashby board '{board}': {e}")
+
+    # 3. Scrape South African Job Portals (LinkedIn SA, PNet, CareerJunction)
     try:
         all_jobs.extend(fetch_linkedin_sa_jobs())
     except Exception as e:
         logger.warning(f"Error fetching LinkedIn SA jobs: {e}")
+
+    try:
+        all_jobs.extend(fetch_pnet_jobs())
+    except Exception as e:
+        logger.warning(f"Error fetching PNet SA jobs: {e}")
+
+    try:
+        all_jobs.extend(fetch_careerjunction_jobs())
+    except Exception as e:
+        logger.warning(f"Error fetching CareerJunction SA jobs: {e}")
 
     # 4. Scrape Public Remote feeds
     try:
