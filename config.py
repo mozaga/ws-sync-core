@@ -260,7 +260,8 @@ RIGID_DEGREE_DISQUALIFIERS = [
 SA_LOCATION_KEYWORDS = [
     "south africa",
     "south-africa",
-    "za",
+    ", za",
+    "(za)",
     "cape town",
     "johannesburg",
     "joburg",
