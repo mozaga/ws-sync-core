@@ -120,18 +120,25 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     # --- 3. HARD FILTER: STRICT LOCATION RULES ---
     is_sa_local = any(kw in loc_lower for kw in SA_LOCATION_KEYWORDS)
 
-    # Immediately disqualify any role tied to a specific foreign country
+    # Check if explicitly open to Worldwide / Global / EMEA / Africa
+    # Prevent scoped country phrases like "Anywhere in France" or "EMEA - Germany" from counting as global
+    has_scoped_foreign_lock = bool(
+        re.search(
+            r"\b(?:anywhere in|emea\s*-\s*|remote in)\s+(?:france|germany|uk|united kingdom|usa|united states|canada|spain|italy|poland|india|australia|brazil|netherlands)\b",
+            loc_lower,
+        )
+    )
+    is_true_global = (not has_scoped_foreign_lock) and any(kw in loc_lower for kw in TRUE_GLOBAL_REMOTE_KEYWORDS)
+
+    # Immediately disqualify any role tied ONLY to specific foreign countries (without SA, EMEA, Africa, or Worldwide inclusion)
     has_foreign_restriction = False
     for f_country in FOREIGN_LOCATION_DISQUALIFIERS:
         if re.search(r'\b' + re.escape(f_country) + r'\b', loc_lower):
             has_foreign_restriction = True
             break
 
-    if has_foreign_restriction and not is_sa_local:
+    if has_foreign_restriction and not is_sa_local and not is_true_global:
         return {"is_match": False, "disqualify_reason": f"Disqualified: Country-restricted location ('{location}')"}
-
-    # Only accept if located in South Africa OR explicitly verified true global/worldwide
-    is_true_global = any(kw in loc_lower for kw in TRUE_GLOBAL_REMOTE_KEYWORDS)
 
     if not is_sa_local and not is_true_global:
         return {"is_match": False, "disqualify_reason": f"Disqualified: Location is not in South Africa or true worldwide remote ('{location}')"}

@@ -105,29 +105,104 @@ def fetch_remotive_jobs() -> list:
 
 
 def fetch_jobicy_jobs() -> list:
-    """Fetches real-time jobs from Jobicy public API."""
-    url = "https://jobicy.com/api/v2/remote-jobs?count=50"
-    data = fetch_json(url)
-    if not data or "jobs" not in data:
-        return []
-
+    """Fetches real-time global & EMEA jobs from Jobicy public API."""
+    urls = [
+        "https://jobicy.com/api/v2/remote-jobs?count=50",
+        "https://jobicy.com/api/v2/remote-jobs?count=50&geo=emea",
+    ]
+    seen_urls = set()
     jobs = []
-    for item in data.get("jobs", []):
-        company = item.get("companyName", "Unknown")
-        title = item.get("jobTitle", "")
-        url = item.get("url", "")
-        geo = item.get("jobGeo", "Anywhere")
-        location = f"Remote ({geo})"
-        desc = strip_html(item.get("jobDescription", ""))
+    for api_url in urls:
+        data = fetch_json(api_url)
+        if not data or "jobs" not in data:
+            continue
+        for item in data.get("jobs", []):
+            company = item.get("companyName", "Unknown")
+            title = item.get("jobTitle", "")
+            url = item.get("url", "")
+            if not url or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            geo = item.get("jobGeo", "Anywhere")
+            location = f"Remote ({geo})"
+            desc = strip_html(item.get("jobDescription", ""))
 
-        jobs.append({
-            "id": generate_job_hash(company, title, url),
-            "company": company,
-            "title": title,
-            "location": location,
-            "url": url,
-            "description": desc,
-            "published_at": parse_to_epoch(item.get("pubDate")),
-            "source": "jobicy"
-        })
+            jobs.append({
+                "id": generate_job_hash(company, title, url),
+                "company": company,
+                "title": title,
+                "location": location,
+                "url": url,
+                "description": desc,
+                "published_at": parse_to_epoch(item.get("pubDate")),
+                "source": "jobicy"
+            })
+    return jobs
+
+
+def fetch_weworkremotely_jobs() -> list:
+    """Fetches real-time worldwide & EMEA remote jobs from WeWorkRemotely RSS feeds."""
+    from fetchers.base import make_request
+    from email.utils import parsedate_to_datetime
+    import html
+    import time
+
+    categories = [
+        "remote-product-jobs",
+        "remote-sales-and-marketing-jobs",
+        "remote-management-and-finance-jobs",
+        "remote-customer-support-jobs",
+    ]
+    seen_urls = set()
+    jobs = []
+
+    for cat in categories:
+        rss_url = f"https://weworkremotely.com/categories/{cat}.rss"
+        xml = make_request(rss_url, timeout=10)
+        if not xml:
+            continue
+
+        items = re.findall(r"<item>(.*?)</item>", xml, re.DOTALL)
+        for it in items:
+            raw_t = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", it)
+            reg_m = re.search(r"<region>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</region>", it)
+            pub_m = re.search(r"<pubDate>(.*?)</pubDate>", it)
+            link_m = re.search(r"<link>(.*?)</link>", it)
+            desc_m = re.search(r"<description>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</description>", it, re.DOTALL)
+
+            if not raw_t or not link_m:
+                continue
+
+            job_url = link_m.group(1).strip()
+            if job_url in seen_urls:
+                continue
+            seen_urls.add(job_url)
+
+            full_title = html.unescape(raw_t.group(1).strip())
+            if ":" in full_title:
+                company, title = [x.strip() for x in full_title.split(":", 1)]
+            else:
+                company, title = "Global Remote", full_title
+
+            region = html.unescape(reg_m.group(1).strip()) if reg_m else "Anywhere in the World"
+            location = f"Remote ({region})"
+
+            try:
+                epoch = parsedate_to_datetime(pub_m.group(1).strip()).timestamp() if pub_m else time.time()
+            except Exception:
+                epoch = time.time()
+
+            desc = strip_html(html.unescape(desc_m.group(1))) if desc_m else ""
+
+            jobs.append({
+                "id": generate_job_hash(company, title, job_url),
+                "company": company,
+                "title": title,
+                "location": location,
+                "url": job_url,
+                "description": desc,
+                "published_at": epoch,
+                "source": "weworkremotely",
+            })
+
     return jobs

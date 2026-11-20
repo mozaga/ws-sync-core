@@ -294,12 +294,18 @@ TRUE_GLOBAL_REMOTE_KEYWORDS = [
     "global remote",
     "remote - worldwide",
     "remote (worldwide)",
+    "remote, worldwide",
     "remote - global",
     "remote (global)",
+    "remote, global",
     "remote - emea",
     "remote (emea)",
+    "remote, emea",
+    "(emea,",
+    "emea,",
     "remote - africa",
     "remote (africa)",
+    "remote, africa",
     "work from anywhere",
 ]
 
@@ -503,7 +509,7 @@ PERMANENT_INDICATORS = [
 # Broad cross-industry coverage: Banking, Retail/FMCG, Telecoms, Logistics, Media, and Scaleups
 TARGET_BOARDS = {
     "greenhouse": [
-        # Verified active Greenhouse endpoints with SA / Worldwide hiring
+        # Verified active Greenhouse endpoints with SA / EMEA / Worldwide hiring
         "canonical",
         "gitlab",
         "elastic",
@@ -511,6 +517,8 @@ TARGET_BOARDS = {
         "remotecom",
         "luno",
         "offerzen",
+        "binance",
+        "wikimedia",
     ],
     "lever": [
         # Verified active Lever endpoints
@@ -519,10 +527,12 @@ TARGET_BOARDS = {
         "toptal",
     ],
     "ashby": [
-        # Modern product & operations teams
+        # Modern product, analytics & operations teams
         "linear",
         "ramp",
         "posthog",
+        "supabase",
+        "buffer",
     ],
 }
 
