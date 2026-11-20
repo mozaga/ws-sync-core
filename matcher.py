@@ -40,6 +40,10 @@ SKILL_CLUSTERS = {
     "market_strategy": {
         "keywords": ["market research", "competitor analysis", "strategy", "user research", "customer insights", "surveys"],
         "label": "Market Research, Customer Insights & Commercial Strategy"
+    },
+    "strategic_communications": {
+        "keywords": ["strategic communications", "brand", "campaign", "campaigns", "content", "public relations", "media", "messaging", "storytelling"],
+        "label": "Strategic Communications, Brand & Campaign Execution"
     }
 }
 
@@ -135,7 +139,9 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     location_type = "SA_LOCAL" if is_sa_local else "GLOBAL_PERMANENT"
 
     # If it is global remote (or US/UK/EU hiring into SA), verify it is NOT a contract/freelance role
-    is_contract = any(kw in combined_text for kw in CONTRACT_DISQUALIFIERS)
+    is_contract_title = bool(re.search(r"\b(?:contract|contractor|freelance|temp|temporary|part-time)\b", title_lower))
+    is_contract_desc = any(kw in combined_text for kw in CONTRACT_DISQUALIFIERS)
+    is_contract = is_contract_title or is_contract_desc
     is_explicit_permanent = any(kw in combined_text for kw in PERMANENT_INDICATORS)
 
     if is_contract and not is_explicit_permanent:
@@ -146,19 +152,25 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     matched_strengths = []
     talking_points = []
 
-    # Role Track Alignment Bonuses
-    if any(k in title_lower for k in ["product manager", "product analyst", "growth product", "product owner", "product operations"]):
+    # Role Track Alignment Bonuses across all 6 career pillars
+    if any(k in title_lower for k in ["product manager", "product analyst", "growth product", "product owner", "product operations", "product ops", "product specialist"]):
         score += 15
-        talking_points.append("Direct match for your target entry/growth into Product Management.")
-    elif any(k in title_lower for k in ["strategy", "operations", "bizops"]):
+        talking_points.append("Direct match for your target entry/growth into Product Management & Product Operations.")
+    elif any(k in title_lower for k in ["business analyst", "process analyst", "business process", "commercial analyst", "strategy", "operations", "bizops", "revops"]):
         score += 15
-        talking_points.append("Aligns directly with your commercial analytics and strategic operations background.")
-    elif any(k in title_lower for k in ["customer journey", "analytics", "insights", "campaign"]):
+        talking_points.append("Aligns directly with your commercial analysis, process optimization, and strategic operations background.")
+    elif any(k in title_lower for k in ["marketing", "growth", "crm", "lifecycle", "retention", "campaign", "user engagement"]):
         score += 15
-        talking_points.append("Directly leverages your 3+ years in analytics, customer journey mapping, and campaign optimization.")
-    elif any(k in title_lower for k in ["communications", "brand"]):
+        talking_points.append("Directly leverages your 3+ years in in-house digital campaigns, funnel growth, and retention analytics.")
+    elif any(k in title_lower for k in ["communication", "brand", "public relations", "pr ", "content", "social media", "community"]):
         score += 15
-        talking_points.append("Directly aligns with your Bachelor's degree in Strategic Communications.")
+        talking_points.append("Directly aligns with your Bachelor's degree in Strategic Communications and brand narrative experience.")
+    elif any(k in title_lower for k in ["customer journey", "customer experience", "cx", "customer success", "client success", "client engagement", "client solutions", "conversion"]):
+        score += 15
+        talking_points.append("Directly leverages your customer journey mapping, client success, and funnel conversion optimization expertise.")
+    elif any(k in title_lower for k in ["data analyst", "bi analyst", "business intelligence", "analytics", "insights", "reporting", "research"]):
+        score += 15
+        talking_points.append("Directly leverages your SQL, Power BI, Google Analytics, and market research skillset.")
 
     # Location bonus
     if is_sa_local:

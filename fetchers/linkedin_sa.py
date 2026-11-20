@@ -1,0 +1,178 @@
+"""
+LinkedIn South Africa Public Guest API Fetcher.
+Queries LinkedIn's unauthenticated guest job search endpoint for fresh (<48h)
+in-house roles across South Africa (Johannesburg, Cape Town, Durban, Pretoria, Remote SA).
+"""
+
+import re
+import time
+import html
+import logging
+import urllib.parse
+from fetchers.base import make_request, parse_to_epoch
+from database import generate_job_hash, is_job_seen
+from config import TARGET_ROLE_PATTERNS, DISQUALIFIED_ROLE_PATTERNS, AGENCY_DISQUALIFIERS, SALES_DISQUALIFIERS
+
+logger = logging.getLogger(__name__)
+
+# Multi-disciplinary search queries covering Musa's full background:
+# Strategy, Operations, Business Analysis, Analytics, In-House Marketing/Brand/CRM,
+# Strategic Communications, Customer Experience/Journey/Success, and Product.
+LINKEDIN_SA_QUERIES = [
+    "Business Analyst OR Operations Analyst OR Commercial Analyst OR Process Analyst",
+    "Strategy OR Business Operations OR Operations Manager OR Operations Specialist",
+    "Marketing Manager OR Brand Manager OR Growth Marketing OR Digital Marketing",
+    "Communications Manager OR Corporate Communications OR Content Strategist OR Campaign Manager",
+    "Customer Experience OR Customer Success Manager OR Customer Insights OR CRM Manager",
+    "Product Manager OR Product Owner OR Project Manager OR Program Manager",
+    "Data Analyst OR BI Analyst OR Digital Analytics OR Market Research",
+]
+
+
+def strip_html(html_text: str) -> str:
+    if not html_text:
+        return ""
+    text = html.unescape(html_text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_relative_time(rel_text: str, iso_date: str = "") -> float:
+    """Converts LinkedIn relative age ('3 hours ago', '25 minutes ago', '1 day ago') to epoch."""
+    now = time.time()
+    if rel_text:
+        t = rel_text.strip().lower()
+        m = re.search(r"(\d+)\s*(second|sec|minute|min|hour|hr|day|week|month)", t)
+        if m:
+            val = float(m.group(1))
+            unit = m.group(2)
+            if unit.startswith("sec"):
+                return now - val
+            elif unit.startswith("min"):
+                return now - (val * 60.0)
+            elif unit.startswith("h"):
+                return now - (val * 3600.0)
+            elif unit.startswith("d"):
+                return now - (val * 86400.0)
+            elif unit.startswith("w"):
+                return now - (val * 7 * 86400.0)
+            elif unit.startswith("m"):
+                return now - (val * 30 * 86400.0)
+    if iso_date:
+        return parse_to_epoch(iso_date)
+    return now
+
+
+def _is_candidate_card(title: str, company: str) -> bool:
+    """Fast pre-check on title and company before fetching full description HTML."""
+    t_lower = title.strip().lower()
+    c_lower = company.strip().lower()
+    if not any(re.search(pat, t_lower) for pat in TARGET_ROLE_PATTERNS):
+        return False
+    if any(re.search(pat, t_lower) for pat in DISQUALIFIED_ROLE_PATTERNS):
+        return False
+    if any(re.search(pat, t_lower) for pat in SALES_DISQUALIFIERS):
+        return False
+    if any(ag in c_lower for ag in AGENCY_DISQUALIFIERS):
+        return False
+    return True
+
+
+def fetch_linkedin_job_description(li_job_id: str) -> str:
+    """Fetches the public job description text for a LinkedIn job posting ID with retry on rate limit."""
+    url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{li_job_id}"
+    for attempt in range(2):
+        raw_html = make_request(url, timeout=8)
+        if raw_html:
+            m = re.search(r'<div class="show-more-less-html__markup[^>]*>(.*?)</div>', raw_html, re.DOTALL)
+            if m:
+                return strip_html(m.group(1))
+            return strip_html(raw_html[:15000])
+        if attempt == 0:
+            time.sleep(2.5)
+    return ""
+
+
+def fetch_linkedin_sa_jobs() -> list:
+    """
+    Two-phase LinkedIn South Africa fetcher:
+    Phase 1: Queries all 7 career tracks first with polite pacing so search queries never hit HTTP 429.
+    Phase 2: Enriches only unseen, pre-qualified candidate roles with full job descriptions.
+    """
+    seen_urns = set()
+    raw_cards = []
+
+    # Phase 1: Search sweeps across all 7 career pillars
+    for idx, query in enumerate(LINKEDIN_SA_QUERIES):
+        if idx > 0:
+            time.sleep(2.0)
+
+        encoded_q = urllib.parse.quote(query)
+        url = (
+            f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+            f"?keywords={encoded_q}&location=South%20Africa&f_TPR=r172800&start=0"
+        )
+        raw_html = make_request(url, timeout=10)
+        if not raw_html:
+            time.sleep(3.0)
+            raw_html = make_request(url, timeout=10)
+        if not raw_html:
+            continue
+
+        cards = re.findall(r"<li[^>]*>(.*?)</li>", raw_html, re.DOTALL)
+        for card in cards:
+            urn_m = re.search(r'data-entity-urn="urn:li:jobPosting:(\d+)"', card)
+            if not urn_m:
+                continue
+            li_id = urn_m.group(1)
+            if li_id in seen_urns:
+                continue
+            seen_urns.add(li_id)
+
+            title_m = re.search(r'<h3 class="base-search-card__title">\s*(.*?)\s*</h3>', card, re.DOTALL)
+            comp_m = re.search(
+                r'<h4 class="base-search-card__subtitle">\s*(?:<a[^>]*>)?\s*(.*?)\s*(?:</a>)?\s*</h4>',
+                card,
+                re.DOTALL,
+            )
+            loc_m = re.search(r'<span class="job-search-card__location">\s*(.*?)\s*</span>', card, re.DOTALL)
+            link_m = re.search(r'href="(https://[a-z.]*linkedin\.com/jobs/view/[^"?]+)', card)
+            time_m = re.search(r'<time[^>]*datetime="([^"]*)"[^>]*>\s*(.*?)\s*</time>', card, re.DOTALL)
+
+            title = strip_html(title_m.group(1)) if title_m else ""
+            company = strip_html(comp_m.group(1)) if comp_m else "Unknown"
+            location = strip_html(loc_m.group(1)) if loc_m else "South Africa"
+            job_url = link_m.group(1).strip() if link_m else f"https://za.linkedin.com/jobs/view/{li_id}"
+            iso_date = time_m.group(1).strip() if time_m else ""
+            rel_age = strip_html(time_m.group(2)) if time_m else ""
+
+            if not title:
+                continue
+
+            if "south africa" not in location.lower():
+                location = f"{location}, South Africa"
+
+            raw_cards.append({
+                "li_id": li_id,
+                "id": generate_job_hash(company, title, job_url),
+                "company": company,
+                "title": title,
+                "location": location,
+                "url": job_url,
+                "published_at": parse_relative_time(rel_age, iso_date),
+                "source": "linkedin_sa",
+            })
+
+    # Phase 2: Enrich only unseen candidate cards with full job descriptions
+    discovered_jobs = []
+    for item in raw_cards:
+        description = ""
+        if not is_job_seen(item["id"]) and _is_candidate_card(item["title"], item["company"]):
+            time.sleep(1.6)
+            description = fetch_linkedin_job_description(item["li_id"])
+
+        item["description"] = description
+        discovered_jobs.append(item)
+
+    logger.info(f"LinkedIn SA: Retrieved {len(discovered_jobs)} fresh (<48h) postings across all 7 career tracks.")
+    return discovered_jobs

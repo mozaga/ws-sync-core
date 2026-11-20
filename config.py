@@ -23,66 +23,192 @@ DB_PATH = os.getenv("DB_PATH", "jobs.db")
 # --- MATCHING CRITERIA ---
 
 # Target Role Title Keywords - Mid-Level & Experienced Roles (No Starter/Junior Roles)
-# Product, Strategy, Operations, Analytics, Customer Journey, Campaign & Project Management
+# Comprehensive coverage across all 6 of Musa's career pillars:
+# 1. Strategy, Operations & Business Analysis
+# 2. Analytics, Data, Insights & Market Research
+# 3. In-House Marketing, Growth, Brand, CRM & Lifecycle (Strictly Non-Agency)
+# 4. Strategic Communications, Corporate Affairs, PR & Content Strategy
+# 5. Customer Experience (CX), Customer Journey, Client Success & Delivery
+# 6. Product Management & Product Operations
 TARGET_ROLE_PATTERNS = [
-    # 1. Product Track (Standard / Mid-Level)
+    # 1. Strategy, Operations & Business Analysis Track
+    r"\bstrategy\b.*\banalyst\b",
+    r"\bstrategy\b.*\bmanager\b",
+    r"\bstrategy\b.*\bspecialist\b",
+    r"\bbusiness strategy\b",
+    r"\bcommercial strategy\b",
+    r"\bcorporate strategy\b",
+    r"\brevenue strategy\b",
+    r"\bstrategy and operations\b",
+    r"\bstrategy & operations\b",
+    r"\bstrategic initiatives\b",
+    r"\bbizops\b",
+    r"\bbusiness operations\b",
+    r"\boperations manager\b",
+    r"\boperations analyst\b",
+    r"\boperations specialist\b",
+    r"\boperations coordinator\b",
+    r"\boperations associate\b",
+    r"\boperations lead\b",
+    r"\boperations delivery\b",
+    r"\brevenue operations\b",
+    r"\brevops\b",
+    r"\bmarketing operations\b",
+    r"\bcustomer operations\b",
+    r"\bpartner operations\b",
+    r"\bplatform operations\b",
+    r"\bcontent operations\b",
+    r"\bcampaign operations\b",
+    r"\bbusiness process\b",
+    r"\bprocess analyst\b",
+    r"\bprocess specialist\b",
+
+    # 2. Analytics, Insights, Market Research & Business Analysis Track
+    r"\bbusiness analyst\b",
+    r"\bdata analyst\b",
+    r"\bdigital analytics\b",
+    r"\banalytics specialist\b",
+    r"\banalytics manager\b",
+    r"\binsights analyst\b",
+    r"\bcustomer insights\b",
+    r"\bconsumer insights\b",
+    r"\bbi analyst\b",
+    r"\bbusiness intelligence analyst\b",
+    r"\bperformance analyst\b",
+    r"\bcommercial analyst\b",
+    r"\breporting analyst\b",
+    r"\bmarketing analyst\b",
+    r"\bmarket research\b",
+    r"\bresearch analyst\b",
+    r"\bpricing analyst\b",
+
+    # 3. In-House Marketing, Growth, Brand, CRM & Lifecycle Track (Anti-Agency shield active)
+    r"\bgrowth strategist\b",
+    r"\bgrowth analyst\b",
+    r"\bgrowth manager\b",
+    r"\bgrowth marketer\b",
+    r"\bgrowth marketing\b",
+    r"\bgrowth specialist\b",
+    r"\bproduct marketing\b",
+    r"\bmarketing manager\b",
+    r"\bmarketing specialist\b",
+    r"\bdigital marketing\b",
+    r"\bperformance marketing\b",
+    r"\bbrand manager\b",
+    r"\bbrand strategist\b",
+    r"\bbrand specialist\b",
+    r"\bcampaign manager\b",
+    r"\bcampaign specialist\b",
+    r"\bin-house campaign\b",
+    r"\bcrm manager\b",
+    r"\bcrm specialist\b",
+    r"\bcrm content\b",
+    r"\blifecycle marketing\b",
+    r"\bretention manager\b",
+    r"\bretention specialist\b",
+    r"\buser engagement\b",
+    r"\bengagement manager\b",
+    r"\bmarketing automation\b",
+    r"\bmedia manager\b",
+
+    # 4. Strategic Communications, PR & Content Track
+    r"\bcommunications? manager\b",
+    r"\bcommunications? specialist\b",
+    r"\bcommunications? strategist\b",
+    r"\bcommunications? officer\b",
+    r"\bcommunications? coordinator\b",
+    r"\bcorporate communications\b",
+    r"\binternal communications\b",
+    r"\bexternal communications\b",
+    r"\bstrategic communications\b",
+    r"\bpublic relations\b",
+    r"\bpr manager\b",
+    r"\bpr specialist\b",
+    r"\bcontent strategist\b",
+    r"\bcontent manager\b",
+    r"\bsocial media manager\b",
+    r"\bsocial media.*specialist\b",
+    r"\bcommunity manager\b",
+
+    # 5. Customer Experience (CX), Customer Journey, Client Success & Delivery Track
+    r"\bcustomer journey\b",
+    r"\bcustomer experience\b",
+    r"\bcx analyst\b",
+    r"\bcx manager\b",
+    r"\bcx specialist\b",
+    r"\bcustomer success manager\b",
+    r"\bcustomer success specialist\b",
+    r"\bclient success manager\b",
+    r"\bclient engagement\b",
+    r"\bclient solutions manager\b",
+    r"\bconversion rate optimization\b",
+    r"\bcro specialist\b",
+    r"\bdigital experience\b",
+    r"\bonboarding specialist\b",
+    r"\bimplementation specialist\b",
+    r"\bimplementation manager\b",
+    r"\bproject coordinator\b",
+    r"\bproject manager\b",
+    r"\bprogram manager\b",
+    r"\bprogramme manager\b",
+    r"\bpmo analyst\b",
+    r"\bdelivery manager\b",
+
+    # 6. Product Track (Mid-Level)
     r"\bproduct manager\b",
     r"\bgrowth product manager\b",
     r"\bproduct owner\b",
     r"\bproduct analyst\b",
     r"\bproduct operations\b",
+    r"\bproduct ops\b",
+    r"\bproduct specialist\b",
     r"\btechnical product manager\b",
-    
-    # 2. Strategy & Operations Track
-    r"\bstrategy\b.*\banalyst\b",
-    r"\bbusiness strategy\b",
-    r"\bcommercial strategy\b",
-    r"\bstrategy and operations\b",
-    r"\bstrategy & operations\b",
-    r"\bbizops\b",
-    r"\bbusiness operations\b",
-    r"\bgrowth strategist\b",
-    r"\bgrowth analyst\b",
-    r"\boperations analyst\b",
-    r"\boperations specialist\b",
-    r"\boperations coordinator\b",
-    
-    # 3. Analytics, Insights & Business Analysis Track
-    r"\bdata analyst\b",
-    r"\bdigital analytics\b",
-    r"\binsights analyst\b",
-    r"\bbusiness analyst\b",
-    r"\bbi analyst\b",
-    r"\bperformance analyst\b",
-    r"\bcommercial analyst\b",
-    
-    # 4. Customer Journey, Experience & In-House Campaigns
-    r"\bcustomer journey\b",
-    r"\bcustomer experience analyst\b",
-    r"\bcx analyst\b",
-    r"\bconversion rate optimization\b",
-    r"\bcro specialist\b",
-    r"\bin-house campaign manager\b",
-    r"\bcampaign manager\b",
-    r"\bcampaign specialist\b",
-    r"\bproject coordinator\b",
-    r"\bproject manager\b",
-    r"\bcommunications strategist\b",
-    r"\bbrand strategist\b",
+    r"\bassociate product manager\b",
 ]
 
-# Roles that are too senior/executive OR starter/junior (Strictly Disqualified)
+# Roles that are too senior/executive, purely engineering/accounting, OR starter/junior (Strictly Disqualified)
 DISQUALIFIED_ROLE_PATTERNS = [
     # Senior / Executive / Leadership
     r"\bvp\b",
     r"\bvice president\b",
     r"\bdirector\b",
     r"\bhead of\b",
+    r"\bhead\s*:",
     r"\bchief\b",
     r"\bprincipal\b",
     r"\barchitect\b",
     r"\blead\b.*\bengineer\b",
-    
+    r"\bdata engineer\b",
+    r"\bsoftware engineer\b",
+    r"\bdevops\b",
+
+    # Non-target specialist tracks that sometimes share "analyst" or "operations"
+    r"\boperations finance\b",
+    r"\bfinancial analyst\b",
+    r"\btax\b",
+    r"\baudit\b",
+    r"\bactuarial\b",
+    r"\bmanufacturing analyst\b",
+    r"\bsupply chain\b",
+    r"\bwarehouse\b",
+    r"\blogistics\b",
+    r"\bfranchise manager\b",
+    r"\bsecurity operations\b",
+
+    # Foreign language-restricted or non-SA regional titles
+    r"\bdutch\b",
+    r"\bgerman\b",
+    r"\bfrench\b",
+    r"\bspanish\b",
+    r"\bitalian\b",
+    r"\bportuguese\b",
+    r"\bmandarin\b",
+    r"\barabic\b",
+    r"\bcentral africa\b",
+    r"\beast africa\b",
+    r"\bwest africa\b",
+    r"\bdach\b",
+
     # Starter / Junior / Entry-Level / Student (Zero Starter Roles)
     r"\bjunior\b",
     r"\bjr\.?\b",
@@ -100,12 +226,13 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\bstarter\b",
 ]
 
-# Experience Disqualifiers: Any role requiring 6+ years is immediately dropped
+# Experience Disqualifiers: Any role requiring 6+ years of EXPERIENCE is dropped
+# Strict requirement on the word 'experience' so company age ("For over 20 years...") is never false-flagged
 EXPERIENCE_DISQUALIFIER_PATTERNS = [
-    r"\b([6-9]|\d{2})\+?\s*(?:to\s*\d+\s*)?years?(?:\s*of)?\s*(?:relevant|experience|professional)?\b",
-    r"\bminimum\s*(?:of\s*)?([6-9]|\d{2})\s*years\b",
-    r"\bat least\s*([6-9]|\d{2})\s*years\b",
-    r"\b([6-9]|\d{2})\s*-\s*\d+\s*years\b",
+    r"\b([6-9]|1[0-5])\+?\s*(?:to\s*\d+\s*)?years?'?\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+|industry\s+|proven\s+|direct\s+|related\s+)?experience\b",
+    r"\bminimum\s+(?:of\s+)?([6-9]|1[0-5])\+?\s*years?'?\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+)?(?:experience)?\b",
+    r"\bat\s+least\s+([6-9]|1[0-5])\+?\s*years?'?\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+)?experience\b",
+    r"\b([6-9]|1[0-5])\s*-\s*\d+\s*years?'?\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+)?experience\b",
 ]
 
 # Rigid Degree Disqualifiers: Block roles with strict non-communications / overly rigid degree mandates
@@ -136,8 +263,15 @@ SA_LOCATION_KEYWORDS = [
     "sandton",
     "rosebank",
     "centurion",
+    "midrand",
+    "bryanston",
+    "randburg",
+    "bellville",
+    "pinelands",
+    "bedfordview",
     "gauteng",
     "western cape",
+    "kwazulu-natal",
     "remote - south africa",
     "remote, south africa",
 ]
@@ -147,6 +281,9 @@ SA_LOCATION_KEYWORDS = [
 TRUE_GLOBAL_REMOTE_KEYWORDS = [
     "worldwide",
     "anywhere in the world",
+    "remote (anywhere)",
+    "home based - worldwide",
+    "home based - emea",
     "global remote",
     "remote - worldwide",
     "remote (worldwide)",
@@ -210,6 +347,9 @@ FOREIGN_LOCATION_DISQUALIFIERS = [
     "kenya",
     "ghana",
     "egypt",
+    "central africa",
+    "east africa",
+    "west africa",
     "apac",
     "latam",
     "latin america",
@@ -220,7 +360,7 @@ FOREIGN_LOCATION_DISQUALIFIERS = [
     "central europe",
 ]
 
-# Strict Anti-Agency Keywords (If found in company description or role, discard)
+# Strict Anti-Agency Keywords (If found in company name or description intro, discard)
 AGENCY_DISQUALIFIERS = [
     "marketing agency",
     "digital marketing agency",
@@ -229,32 +369,48 @@ AGENCY_DISQUALIFIERS = [
     "advertising agency",
     "media agency",
     "digital agency",
+    "pr agency",
+    "communications agency",
     "client services agency",
     "client-servicing agency",
     "staff augmentation",
     "recruitment agency",
+    "recruiting agency",
+    "staffing agency",
     "talent agency",
+    "resourcing",
+    "search group",
+    "personnel",
+    "placements",
     "dev shop",
     "software house",
     "bpo",
     "call center",
+    "call centre",
     "consulting agency",
+    "talentpop",
+    "hirexe",
+    "jobgether",
+    "simera",
 ]
 
-# Non-Permanent / Contract Disqualifiers (Especially for US/UK/EU remote)
+# Non-Permanent / Contract Disqualifiers
+# Uses specific employment phrases so words like "templates" or "vendor contracts" never false-trigger
 CONTRACT_DISQUALIFIERS = [
-    "contract",
-    "contractor",
+    "independent contractor",
+    "b2b contractor",
     "freelance",
     "freelancer",
     "part-time",
     "part time",
-    "temporary",
-    "temp",
-    "fixed term",
-    "fixed-term",
-    "b2b contractor",
-    "independent contractor",
+    "temporary role",
+    "temporary position",
+    "fixed-term contract",
+    "fixed term contract",
+    "6-month contract",
+    "12-month contract",
+    "contract role",
+    "contract position",
     "1099",
     "hourly rate",
 ]

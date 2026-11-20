@@ -79,6 +79,42 @@ def run_tests():
             "min_score": 80
         },
         {
+            "name": "Target Case 8: In-House Communications Manager (Heineken SA)",
+            "title": "Communication Manager Savanna",
+            "company": "The HEINEKEN Company",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "For over 25 years our brand has led the market. Seeking 3-5 years of experience in strategic communications, brand campaigns, and reporting templates.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 9: In-House CRM & Lifecycle Marketing Manager (Old Mutual)",
+            "title": "CRM & Lifecycle Marketing Manager",
+            "company": "Old Mutual",
+            "location": "Cape Town, South Africa",
+            "description": "Lead customer retention, funnel conversion, and A/B testing across digital lifecycle channels. 3+ years experience.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 10: In-House Business Process Analyst (Sanlam)",
+            "title": "Business Process Analyst",
+            "company": "Sanlam",
+            "location": "Bellville, Cape Town, South Africa",
+            "description": "Analyze commercial processes, build Power BI dashboards, and support cross-functional operational transformation.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 11: In-House Customer Experience / Success Manager (LSEG)",
+            "title": "Customer Success Manager - Data and Analytics",
+            "company": "LSEG",
+            "location": "Johannesburg, South Africa",
+            "description": "Drive enterprise client adoption, data reporting, and customer journey optimization across financial data feeds.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
             "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
             "title": "Product Operations Lead",
             "company": "Vivid Media Digital Agency",
