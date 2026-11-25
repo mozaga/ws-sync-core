@@ -70,7 +70,7 @@ def fetch_pnet_jobs() -> list:
         if idx > 0:
             time.sleep(1.0)
 
-        url = f"https://www.pnet.co.za/jobs/{slug}?ag=age_1"
+        url = f"https://www.pnet.co.za/jobs/{slug}?ag=age_1&sort=date"
         raw_html = make_request(url, timeout=12)
         if not raw_html:
             continue
