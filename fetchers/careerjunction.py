@@ -23,6 +23,7 @@ CJ_SEARCH_QUERIES = [
     "Product Manager",
     "Data Analyst",
     "Brand Manager",
+    "Strategic Communications",
 ]
 
 

@@ -166,6 +166,36 @@ TARGET_ROLE_PATTERNS = [
     r"\bassociate product manager\b",
 ]
 
+# Qualification & Degree Keywords (Musa's Academic & Core Credential Keywords)
+# Allows jobs with unconventional/bespoke titles to match if the description explicitly seeks Musa's qualification
+QUALIFICATION_KEYWORDS = [
+    r"\bstrategic communications?\b",
+    r"\bcommunication(?:s)?\s+(?:degree|qualification|science|studies|management)\b",
+    r"\bdegree in\s+(?:[a-z]+,\s*)*(?:communications?|marketing|media|public relations|brand|journalism)\b",
+    r"\bbachelor'?s?\s+(?:degree\s+)?in\s+(?:[a-z]+,\s*)*(?:communications?|marketing|media|public relations|brand)\b",
+    r"\bba\s+in\s+(?:communications?|strategic communications?|media|marketing|public relations)\b",
+    r"\bmedia studies\b",
+    r"\bcorporate communications?\b",
+    r"\bpublic relations\s+(?:degree|qualification|diploma)\b",
+]
+
+# Valid professional role nouns for qualification/skill-rescued titles (prevents matching developers, drivers, nurses, etc.)
+PROFESSIONAL_ROLE_NOUNS = [
+    r"\bspecialist\b",
+    r"\banalyst\b",
+    r"\bmanager\b",
+    r"\bcoordinator\b",
+    r"\bstrategist\b",
+    r"\bconsultant\b",
+    r"\bofficer\b",
+    r"\bowner\b",
+    r"\badvisor\b",
+    r"\blead\b",
+    r"\bassociate\b",
+    r"\bexecutive\b",
+    r"\bpartner\b",
+]
+
 # Roles that are too senior/executive, purely engineering/accounting, OR starter/junior (Strictly Disqualified)
 DISQUALIFIED_ROLE_PATTERNS = [
     # Senior / Executive / Leadership
@@ -180,7 +210,26 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\blead\b.*\bengineer\b",
     r"\bdata engineer\b",
     r"\bsoftware engineer\b",
+    r"\bengineer\b",
+    r"\bdeveloper\b",
+    r"\bprogrammer\b",
     r"\bdevops\b",
+    r"\bcybersecurity\b",
+    r"\blegal\b",
+    r"\battorney\b",
+    r"\bcounsel\b",
+    r"\bnurse\b",
+    r"\bpharmacist\b",
+    r"\bmedical\b",
+    r"\bclinical\b",
+    r"\btechnician\b",
+    r"\bartisan\b",
+    r"\bdriver\b",
+    r"\bhuman resources\b",
+    r"\bhr manager\b",
+    r"\bpayroll\b",
+    r"\baccountant\b",
+    r"\bbookkeeper\b",
 
     # Non-target specialist tracks that sometimes share "analyst" or "operations"
     r"\boperations finance\b",

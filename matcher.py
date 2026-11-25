@@ -10,6 +10,8 @@ import time
 from datetime import datetime
 from config import (
     TARGET_ROLE_PATTERNS,
+    QUALIFICATION_KEYWORDS,
+    PROFESSIONAL_ROLE_NOUNS,
     DISQUALIFIED_ROLE_PATTERNS,
     EXPERIENCE_DISQUALIFIER_PATTERNS,
     RIGID_DEGREE_DISQUALIFIERS,
@@ -72,19 +74,37 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
             "hours_ago": hours_ago
         }
 
-    # --- 1. HARD FILTER: ROLE TITLE MATCH ---
-    matches_target_role = False
-    for pat in TARGET_ROLE_PATTERNS:
-        if re.search(pat, title_lower):
-            matches_target_role = True
-            break
-
-    if not matches_target_role:
-        return {"is_match": False, "disqualify_reason": "Title does not match target Product or Strategy roles"}
-
+    # --- 1. HARD FILTER: SENIORITY / STARTER / NON-TARGET PROFESSION CHECK ---
     for pat in DISQUALIFIED_ROLE_PATTERNS:
         if re.search(pat, title_lower):
             return {"is_match": False, "disqualify_reason": f"Role is disqualified by seniority/starter level ({title})"}
+
+    # --- 1A. ROLE TITLE OR QUALIFICATION / SKILL-STACK MATCH ---
+    matches_target_role = any(re.search(pat, title_lower) for pat in TARGET_ROLE_PATTERNS)
+    matched_by_qualification = False
+
+    if not matches_target_role:
+        has_prof_noun = any(re.search(pat, title_lower) for pat in PROFESSIONAL_ROLE_NOUNS)
+        if has_prof_noun:
+            # Check A: Explicit degree/qualification keyword match in description or title
+            if any(re.search(q_pat, combined_text) for q_pat in QUALIFICATION_KEYWORDS):
+                matches_target_role = True
+                matched_by_qualification = True
+            else:
+                # Check B: Strong multi-cluster skill match (at least 2 skill clusters & 3+ resume keywords)
+                clusters_hit = 0
+                total_kw_hits = 0
+                for c_data in SKILL_CLUSTERS.values():
+                    hits = [kw for kw in c_data["keywords"] if re.search(r"\b" + re.escape(kw) + r"\b", desc_lower)]
+                    if hits:
+                        clusters_hit += 1
+                        total_kw_hits += len(hits)
+                if clusters_hit >= 2 and total_kw_hits >= 3:
+                    matches_target_role = True
+                    matched_by_qualification = True
+
+    if not matches_target_role:
+        return {"is_match": False, "disqualify_reason": "Title and description do not match target roles or qualifications"}
 
     if any(starter in desc_lower[:600] for starter in ["graduate programme", "graduate program", "traineeship program", "internship program", "no experience required"]):
         return {"is_match": False, "disqualify_reason": "Disqualified: Starter / Internship / Graduate programme detected in description"}
@@ -178,6 +198,9 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     elif any(k in title_lower for k in ["data analyst", "bi analyst", "business intelligence", "analytics", "insights", "reporting", "research"]):
         score += 15
         talking_points.append("Directly leverages your SQL, Power BI, Google Analytics, and market research skillset.")
+    elif matched_by_qualification:
+        score += 15
+        talking_points.append("🎯 Qualification & Skillset Match: Bespoke role title that specifically seeks your Strategic Communications degree and analytics/growth capabilities.")
 
     # Location bonus
     if is_sa_local:

@@ -115,6 +115,15 @@ def run_tests():
             "min_score": 85
         },
         {
+            "name": "Target Case 12: Bespoke Title Matched via Qualification Keyword (Discovery Vitality)",
+            "title": "Vitality Member Value Proposition & Loyalty Specialist",
+            "company": "Discovery",
+            "location": "Sandton, Johannesburg, South Africa",
+            "description": "Requires a Bachelor's degree in Strategic Communications, Marketing, or Media Studies. Drive member retention, Google Analytics reporting, Power BI dashboards, and A/B testing.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
             "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
             "title": "Product Operations Lead",
             "company": "Vivid Media Digital Agency",

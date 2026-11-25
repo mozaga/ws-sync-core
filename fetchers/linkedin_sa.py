@@ -11,13 +11,17 @@ import logging
 import urllib.parse
 from fetchers.base import make_request, parse_to_epoch
 from database import generate_job_hash, is_job_seen
-from config import TARGET_ROLE_PATTERNS, DISQUALIFIED_ROLE_PATTERNS, AGENCY_DISQUALIFIERS, SALES_DISQUALIFIERS
+from config import (
+    TARGET_ROLE_PATTERNS,
+    PROFESSIONAL_ROLE_NOUNS,
+    DISQUALIFIED_ROLE_PATTERNS,
+    AGENCY_DISQUALIFIERS,
+    SALES_DISQUALIFIERS,
+)
 
 logger = logging.getLogger(__name__)
 
-# Multi-disciplinary search queries covering Musa's full background:
-# Strategy, Operations, Business Analysis, Analytics, In-House Marketing/Brand/CRM,
-# Strategic Communications, Customer Experience/Journey/Success, and Product.
+# Multi-disciplinary search queries covering Musa's full background + qualification keywords:
 LINKEDIN_SA_QUERIES = [
     "Business Analyst OR Operations Analyst OR Commercial Analyst OR Process Analyst",
     "Strategy OR Business Operations OR Operations Manager OR Operations Specialist",
@@ -26,6 +30,7 @@ LINKEDIN_SA_QUERIES = [
     "Customer Experience OR Customer Success Manager OR Customer Insights OR CRM Manager",
     "Product Manager OR Product Owner OR Project Manager OR Program Manager",
     "Data Analyst OR BI Analyst OR Digital Analytics OR Market Research",
+    "\"Strategic Communications\" OR \"Corporate Communications\" OR \"Customer Journey\" OR \"Google Analytics\"",
 ]
 
 
@@ -67,7 +72,9 @@ def _is_candidate_card(title: str, company: str) -> bool:
     """Fast pre-check on title and company before fetching full description HTML."""
     t_lower = title.strip().lower()
     c_lower = company.strip().lower()
-    if not any(re.search(pat, t_lower) for pat in TARGET_ROLE_PATTERNS):
+    matches_title = any(re.search(pat, t_lower) for pat in TARGET_ROLE_PATTERNS)
+    matches_prof_noun = any(re.search(pat, t_lower) for pat in PROFESSIONAL_ROLE_NOUNS)
+    if not matches_title and not matches_prof_noun:
         return False
     if any(re.search(pat, t_lower) for pat in DISQUALIFIED_ROLE_PATTERNS):
         return False

@@ -27,6 +27,7 @@ SA_CORPORATE_QUERIES = [
     "Product Manager",
     "Data Analyst",
     "Brand Manager",
+    "Strategic Communications",
 ]
 
 
