@@ -17,6 +17,7 @@ from fetchers.ashby import fetch_ashby_jobs
 from fetchers.linkedin_sa import fetch_linkedin_sa_jobs
 from fetchers.pnet import fetch_pnet_jobs
 from fetchers.careerjunction import fetch_careerjunction_jobs
+from fetchers.indeed_bridge import fetch_myjobmag_sa_jobs, fetch_jsearch_indeed_jobs
 from fetchers.remote_feeds import (
     fetch_arbeitnow_jobs,
     fetch_remoteok_jobs,
@@ -98,6 +99,12 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         all_jobs.extend(fetch_careerjunction_jobs())
     except Exception as e:
         logger.warning(f"Error fetching CareerJunction SA jobs: {e}")
+
+    try:
+        all_jobs.extend(fetch_myjobmag_sa_jobs())
+        all_jobs.extend(fetch_jsearch_indeed_jobs())
+    except Exception as e:
+        logger.warning(f"Error fetching MyJobMag / Indeed bridge jobs: {e}")
 
     # 4. Scrape Public Remote feeds
     try:
