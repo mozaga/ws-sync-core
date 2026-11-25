@@ -235,6 +235,11 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\bdriver\b",
     r"\bhuman resources\b",
     r"\bhr manager\b",
+    r"\bhr\b",
+    r"\breward\b",
+    r"\bworkforce manager\b",
+    r"\bdivisional manager\b",
+    r"\bbusiness development\b",
     r"\bpayroll\b",
     r"\baccountant\b",
     r"\baccounting\b",
@@ -537,6 +542,7 @@ AGENCY_DISQUALIFIERS = [
     "staffing",
     "talent",
     "paracon",
+    "foundever",
 ]
 
 # Non-Permanent / Contract Disqualifiers
