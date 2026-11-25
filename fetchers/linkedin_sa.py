@@ -30,7 +30,7 @@ LINKEDIN_SA_QUERIES = [
     "Customer Experience OR Customer Success Manager OR Customer Insights OR CRM Manager",
     "Product Manager OR Product Owner OR Project Manager OR Program Manager",
     "Data Analyst OR BI Analyst OR Digital Analytics OR Market Research",
-    "\"Strategic Communications\" OR \"Corporate Communications\" OR \"Customer Journey\" OR \"Google Analytics\"",
+    "\"Strategic Communications\" OR \"Marketing Degree\" OR \"Marketing Qualification\" OR \"Customer Journey\" OR \"Google Analytics\"",
 ]
 
 

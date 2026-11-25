@@ -170,9 +170,12 @@ TARGET_ROLE_PATTERNS = [
 # Allows jobs with unconventional/bespoke titles to match if the description explicitly seeks Musa's qualification
 QUALIFICATION_KEYWORDS = [
     r"\bstrategic communications?\b",
-    r"\bcommunication(?:s)?\s+(?:degree|qualification|science|studies|management)\b",
-    r"\bdegree in\s+(?:[a-z]+,\s*)*(?:communications?|marketing|media|public relations|brand|journalism)\b",
-    r"\bbachelor'?s?\s+(?:degree\s+)?in\s+(?:[a-z]+,\s*)*(?:communications?|marketing|media|public relations|brand)\b",
+    r"\bcommunication(?:s)?\s+(?:degree|qualification|diploma|science|studies|management)\b",
+    r"\bmarketing\s+(?:degree|qualification|diploma|studies|management)\b",
+    r"\bbcom\s+(?:in\s+)?marketing\b",
+    r"\bdegree in\s+(?:[a-z]+,\s*)*(?:communications?|marketing|media|public relations|brand|journalism|business|commerce)\b",
+    r"\bbachelor'?s?\s+(?:degree\s+)?in\s+(?:[a-z]+,\s*)*(?:communications?|marketing|media|public relations|brand|business|commerce)\b",
+    r"\bdip(?:loma)?\s+in\s+(?:communications?|marketing|media|public relations|brand)\b",
     r"\bba\s+in\s+(?:communications?|strategic communications?|media|marketing|public relations)\b",
     r"\bmedia studies\b",
     r"\bcorporate communications?\b",
