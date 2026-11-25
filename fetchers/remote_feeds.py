@@ -243,11 +243,6 @@ def fetch_himalayas_jobs() -> list:
             continue
 
         loc_restr = item.get("locationRestrictions") or []
-        tz_restr = item.get("timezoneRestrictions") or []
-
-        # If timezone restrictions are set and do NOT include South Africa's timezone window (UTC+0 to UTC+3), skip immediately
-        if tz_restr and not any(0 <= float(tz) <= 3 for tz in tz_restr if isinstance(tz, (int, float))):
-            continue
 
         if not loc_restr:
             location = "Remote (Worldwide)"
