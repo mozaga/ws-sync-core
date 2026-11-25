@@ -188,13 +188,13 @@ def fetch_weworkremotely_jobs() -> list:
             raw_desc = html.unescape(desc_m.group(1)) if desc_m else ""
 
             # Extract the TRUE location from WeWorkRemotely's "Headquarters: ..." line in description
-            # (WeWorkRemotely often puts <region>Anywhere in the World</region> when Headquarters says "Remote, US")
-            hq_m = re.search(r"Headquarters:\s*([^\n\r<]+)", raw_desc, re.IGNORECASE)
+            # (In raw HTML it is formatted as <strong>Headquarters:</strong> Remote, US)
+            hq_m = re.search(r"Headquarters:\s*(?:</[^>]+>\s*)*([^<\n\r]+)", raw_desc, re.IGNORECASE)
             if hq_m:
                 real_hq_loc = strip_html(hq_m.group(1)).strip(" -–,;")
                 if real_hq_loc.lower() == "remote":
-                    # Bare "Remote" in WWR Headquarters without "Anywhere in the World" in body is usually US-locked
-                    if "anywhere in the world" in raw_desc.lower() or "worldwide" in raw_desc.lower() or "emea" in raw_desc.lower():
+                    # Bare "Remote" in WWR Headquarters without "Anywhere in the World"/EMEA in body is US-locked
+                    if any(w in raw_desc.lower() for w in ["anywhere in the world", "worldwide", "emea", "south africa"]):
                         location = f"Remote ({region})"
                     else:
                         location = "Remote (Unspecified Region)"

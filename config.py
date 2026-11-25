@@ -237,6 +237,7 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\bhr manager\b",
     r"\bpayroll\b",
     r"\baccountant\b",
+    r"\baccounting\b",
     r"\bbookkeeper\b",
 
     # Non-target specialist tracks that sometimes share "analyst" or "operations"
