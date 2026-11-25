@@ -371,6 +371,13 @@ def run_tests():
         assert is_office_hours_blackout() is True, "Monday office hours should be blacked out"
     print("✅ Weekday office hours blackout verified (Monday daytime is silenced)!")
 
+    # Verify Cross-Platform Deduplication (LinkedIn vs PNet / MyJobMag different URLs & company suffixes)
+    from database import generate_job_hash
+    h1 = generate_job_hash("Lesaka Technologies Inc.", "Business Analyst", "https://za.linkedin.com/jobs/view/111")
+    h2 = generate_job_hash("Lesaka Technologies (Pty) Ltd", "Business Analyst", "https://www.pnet.co.za/jobs--222")
+    assert h1 == h2, f"Expected identical cross-platform hash, got {h1} != {h2}"
+    print("✅ Cross-platform deduplication verified (same role across different boards shares 1 ID)!")
+
     print("\n" + "=" * 60)
     print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")
     print("=" * 60)

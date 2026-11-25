@@ -17,7 +17,6 @@ from fetchers.ashby import fetch_ashby_jobs
 from fetchers.linkedin_sa import fetch_linkedin_sa_jobs
 from fetchers.pnet import fetch_pnet_jobs
 from fetchers.careerjunction import fetch_careerjunction_jobs
-from fetchers.indeed_bridge import fetch_myjobmag_sa_jobs, fetch_jsearch_indeed_jobs
 from fetchers.remote_feeds import (
     fetch_arbeitnow_jobs,
     fetch_remoteok_jobs,
@@ -100,12 +99,6 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
     except Exception as e:
         logger.warning(f"Error fetching CareerJunction SA jobs: {e}")
 
-    try:
-        all_jobs.extend(fetch_myjobmag_sa_jobs())
-        all_jobs.extend(fetch_jsearch_indeed_jobs())
-    except Exception as e:
-        logger.warning(f"Error fetching MyJobMag / Indeed bridge jobs: {e}")
-
     # 4. Scrape Public Remote feeds
     try:
         all_jobs.extend(fetch_weworkremotely_jobs())
@@ -120,12 +113,16 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
 
     # 4. Filter and Score
     newly_qualified_jobs = []
+    seen_in_this_sweep = set()
 
     for job in all_jobs:
         job_id = job["id"]
+        if job_id in seen_in_this_sweep:
+            continue
+        seen_in_this_sweep.add(job_id)
 
-        # Skip if already evaluated and recorded in previous sweeps
-        if is_job_seen(job_id):
+        # Skip if already evaluated/notified in previous sweeps (even across different job boards)
+        if is_job_seen(job_id, job.get("company", ""), job.get("title", "")):
             continue
 
         evaluation = evaluate_job(

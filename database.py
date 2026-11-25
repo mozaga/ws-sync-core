@@ -4,6 +4,7 @@ SQLite Database manager for tracking seen jobs and preventing duplicate alerts.
 
 import sqlite3
 import hashlib
+import re
 from datetime import datetime
 from config import DB_PATH
 
@@ -35,19 +36,53 @@ def init_db():
     conn.close()
 
 
-def generate_job_hash(company: str, title: str, url: str) -> str:
-    """Generate a unique ID to deduplicate jobs even if parameters change slightly."""
-    unique_str = f"{company.strip().lower()}::{title.strip().lower()}::{url.strip()}"
-    return hashlib.sha256(unique_str.encode('utf-8')).hexdigest()[:16]
+def normalize_company_and_title(company: str, title: str) -> tuple[str, str]:
+    """
+    Normalizes company and title across job boards so the same job posted on
+    LinkedIn, PNet, CareerJunction, or Greenhouse is never sent twice.
+    Example: 'Lesaka Technologies Inc.' -> 'lesaka technologies'
+    """
+    comp = (company or "").strip().lower()
+    comp = re.sub(r"\b(?:pty|ltd|inc|llc|plc|corp|corporation|limited|group|holdings|sa|south africa)\b\.?", " ", comp)
+    comp = re.sub(r"[^a-z0-9]+", " ", comp).strip()
+
+    ttl = (title or "").strip().lower()
+    ttl = re.sub(r"[^a-z0-9]+", " ", ttl).strip()
+    return comp, ttl
 
 
-def is_job_seen(job_id: str) -> bool:
+def generate_job_hash(company: str, title: str, url: str = "") -> str:
+    """Generates a cross-platform deduplication ID based on normalized company + title."""
+    norm_comp, norm_title = normalize_company_and_title(company, title)
+    if norm_comp and norm_title:
+        unique_str = f"{norm_comp}::{norm_title}"
+    else:
+        unique_str = f"{company.strip().lower()}::{title.strip().lower()}::{url.strip()}"
+    return hashlib.sha256(unique_str.encode("utf-8")).hexdigest()[:16]
+
+
+def is_job_seen(job_id: str, company: str = "", title: str = "") -> bool:
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT 1 FROM seen_jobs WHERE id = ?", (job_id,))
-    seen = cursor.fetchone() is not None
+    if cursor.fetchone() is not None:
+        conn.close()
+        return True
+
+    # Secondary check against existing rows from before cross-platform hash normalization
+    if company and title:
+        norm_c, norm_t = normalize_company_and_title(company, title)
+        cursor.execute(
+            "SELECT company, title FROM seen_jobs WHERE notified = 1"
+        )
+        for row in cursor.fetchall():
+            rc, rt = normalize_company_and_title(row["company"], row["title"])
+            if rc == norm_c and rt == norm_t:
+                conn.close()
+                return True
+
     conn.close()
-    return seen
+    return False
 
 
 def record_job(job: dict) -> bool:
