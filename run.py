@@ -15,6 +15,7 @@ from fetchers.greenhouse import fetch_greenhouse_jobs
 from fetchers.lever import fetch_lever_jobs
 from fetchers.ashby import fetch_ashby_jobs
 from fetchers.linkedin_sa import fetch_linkedin_sa_jobs
+from fetchers.indeed_sa import fetch_indeed_sa_jobs
 from fetchers.pnet import fetch_pnet_jobs
 from fetchers.careerjunction import fetch_careerjunction_jobs
 from fetchers.remote_feeds import (
@@ -84,11 +85,16 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         except Exception as e:
             logger.warning(f"Error fetching Ashby board '{board}': {e}")
 
-    # 3. Scrape South African Job Portals (LinkedIn SA, PNet, CareerJunction)
+    # 3. Scrape South African Job Portals (LinkedIn SA, Indeed SA, PNet, CareerJunction)
     try:
         all_jobs.extend(fetch_linkedin_sa_jobs())
     except Exception as e:
         logger.warning(f"Error fetching LinkedIn SA jobs: {e}")
+
+    try:
+        all_jobs.extend(fetch_indeed_sa_jobs())
+    except Exception as e:
+        logger.warning(f"Error fetching Indeed SA jobs: {e}")
 
     try:
         all_jobs.extend(fetch_pnet_jobs())
