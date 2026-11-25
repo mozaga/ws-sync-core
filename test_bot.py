@@ -215,12 +215,30 @@ def run_tests():
         },
         {
             "name": "Disqualification Case 8: Rigid Degree (Computer Science Mandatory)",
-            "title": "Technical Product Manager",
+            "title": "Product Manager - Core Systems",
             "company": "Fintech Lab",
             "location": "Cape Town",
             "description": "Must have a degree in Computer Science to qualify for consideration.",
             "expect_match": False,
             "disqualify_keyword": "degree"
+        },
+        {
+            "name": "Disqualification Case 8B: Technical Qualification (Software Engineering / IT)",
+            "title": "Business Analyst - Core Systems",
+            "company": "Standard Bank",
+            "location": "Johannesburg, South Africa",
+            "description": "Qualifications: BSc in Computer Science, Software Engineering, or Information Systems. 3 years experience in Agile.",
+            "expect_match": False,
+            "disqualify_keyword": "qualification"
+        },
+        {
+            "name": "Disqualification Case 8C: Technical Qualification (Industrial / Mechanical Engineering)",
+            "title": "Operations Specialist",
+            "company": "Sasol",
+            "location": "Sandton, Johannesburg",
+            "description": "Minimum requirements: BEng or BSc in Industrial Engineering, Chemical Engineering, or Mathematics.",
+            "expect_match": False,
+            "disqualify_keyword": "qualification"
         },
         {
             "name": "Disqualification Case 9: Non-target engineering role",

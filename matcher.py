@@ -124,12 +124,21 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         if match_exp:
             return {"is_match": False, "disqualify_reason": f"Disqualified: Requires 6+ years of experience ('{match_exp.group(0)}')"}
 
-    # --- 1D. HARD FILTER: RIGID DEGREE / QUALIFICATION DISQUALIFIER ---
-    # Musa holds a Bachelor's in Strategic Communications
+    # --- 1D. HARD FILTER: TECHNICAL & RIGID QUALIFICATION DISQUALIFIER ---
+    # Musa holds a Bachelor's in Strategic Communications.
+    # Reject roles demanding Computer Science, Software Engineering, Engineering, Quantitative, or CA(SA)/CFA degrees
+    # unless Communications or Marketing is explicitly listed alongside it as an accepted alternative degree.
     for deg_pat in RIGID_DEGREE_DISQUALIFIERS:
-        match_deg = re.search(deg_pat, desc_lower)
-        if match_deg:
-            return {"is_match": False, "disqualify_reason": f"Disqualified: Rigid technical/professional qualification required ('{match_deg.group(0)}')"}
+        for match_deg in re.finditer(deg_pat, desc_lower):
+            matched_term = match_deg.group(0)
+            window = desc_lower[max(0, match_deg.start() - 80) : min(len(desc_lower), match_deg.end() + 80)]
+            is_strictly_mandatory = any(w in window for w in ["mandatory", "must have a degree in computer", "strictly", "only"])
+            allows_comms_or_mktg = bool(re.search(r"\b(?:communications?|marketing|media|brand|public relations)\b", window))
+            if is_strictly_mandatory or not allows_comms_or_mktg:
+                return {
+                    "is_match": False,
+                    "disqualify_reason": f"Disqualified: Technical or non-fit qualification required ('{matched_term}')",
+                }
 
     # --- 2. HARD FILTER: STRICT ANTI-AGENCY SHIELD ---
     for agency_term in AGENCY_DISQUALIFIERS:

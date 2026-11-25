@@ -162,7 +162,6 @@ TARGET_ROLE_PATTERNS = [
     r"\bproduct operations\b",
     r"\bproduct ops\b",
     r"\bproduct specialist\b",
-    r"\btechnical product manager\b",
     r"\bassociate product manager\b",
 ]
 
@@ -214,6 +213,12 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\bdata engineer\b",
     r"\bsoftware engineer\b",
     r"\bengineer\b",
+    r"\bengineering\b",
+    r"\btechnical\b",
+    r"\bsystems analyst\b",
+    r"\bbusiness systems\b",
+    r"\bsap\b",
+    r"\berp\b",
     r"\bdeveloper\b",
     r"\bprogrammer\b",
     r"\bdevops\b",
@@ -294,18 +299,38 @@ EXPERIENCE_DISQUALIFIER_PATTERNS = [
     r"\b([6-9]|1[0-5])\s*-\s*\d+\s*years?'?\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+)?experience\b",
 ]
 
-# Rigid Degree Disqualifiers: Block roles with strict non-communications / overly rigid degree mandates
+# Rigid & Technical Qualification Disqualifiers:
+# Strictly blocks roles requiring Software Engineering, Computer Science, IT/Informatics,
+# Engineering (BEng/BSc Eng), Quantitative/STEM, Accounting (CA(SA)/CFA/CIMA), or Legal degrees.
 # (Musa holds a Bachelor's in Strategic Communications)
 RIGID_DEGREE_DISQUALIFIERS = [
-    r"\bca\(sa\)\s*(?:is\s*)?required\b",
-    r"\bcfa\s*(?:is\s*)?required\b",
-    r"\bactuarial\b.*(?:degree|qualification|fellowship)\b",
-    r"\bmba\s*(?:is\s*)?required\b",
-    r"\bmaster'?s\s*degree\s*required\b",
-    r"\bphd\s*(?:is\s*)?required\b",
-    r"\bmust have a (?:degree|bachelor'?s) in computer science\b",
-    r"\bdegree in computer science is (?:strictly\s*)?mandatory\b",
-    r"\bbsc in engineering (?:is\s*)?required\b",
+    # 1. Computer Science, Software Engineering & IT Degrees
+    r"\bcomputer science\b",
+    r"\bsoftware engineering\b",
+    r"\bcomputer engineering\b",
+    r"\b(?:bsc|degree|bachelor'?s?|diploma|btech|qualification)\s+(?:degree\s+)?in\s+(?:[a-z/,\s]+?\s+)?(?:it|information technology|information systems|informatics|data science)\b",
+    r"\bbcom\s+(?:in\s+)?informatics\b",
+    r"\bbsc\s+(?:in\s+)?(?:it|information technology|computer)\b",
+
+    # 2. Engineering, Quantitative & Hard STEM Degrees
+    r"\bb\.?eng\b",
+    r"\bbsc\s*\(?eng(?:ineering)?\)?\b",
+    r"\bbtech\s+engineering\b",
+    r"\b(?:industrial|mechanical|electrical|electronic|chemical|civil|mechatronic|aeronautical|metallurgical)\s+engineering\b",
+    r"\b(?:degree|bachelor'?s?|bsc|qualification|diploma)\s+(?:degree\s+)?in\s+(?:[a-z/,\s]+?\s+)?(?:engineering|mathematics|statistics|physics|actuarial|econometrics|quantitative)\b",
+    r"\bstem\s+(?:degree|qualification|graduate)\b",
+
+    # 3. Rigid Finance, Accounting, Legal & Postgraduate Mandates
+    r"\bca\s*\(sa\)\b",
+    r"\bcfa\b",
+    r"\bcima\b",
+    r"\bactuarial\b",
+    r"\bllb\b",
+    r"\bb\.?acc\b",
+    r"\bbcom\s+(?:in\s+)?(?:accounting|financial accounting|law)\b",
+    r"\bmba\s*(?:is\s*)?(?:required|mandatory|essential)\b",
+    r"\bmaster'?s?\s*degree\s*(?:is\s*)?(?:required|mandatory|essential)\b",
+    r"\bphd\s*(?:is\s*)?(?:required|mandatory|essential)\b",
 ]
 
 # South Africa Location Keywords
