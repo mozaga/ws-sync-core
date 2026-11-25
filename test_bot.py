@@ -205,6 +205,24 @@ def run_tests():
             "disqualify_keyword": "experience"
         },
         {
+            "name": "Disqualification Case 9B: Domain Words Between Years & Experience ('10 Years project management experience')",
+            "title": "Programme Manager",
+            "company": "ABSA BANK LIMITED",
+            "location": "Johannesburg, South Africa",
+            "description": "With over 100 years of rich history. Project Management Diploma Essential – 10 Years project management experience in financial services.",
+            "expect_match": False,
+            "disqualify_keyword": "experience"
+        },
+        {
+            "name": "Disqualification Case 9C: Experience Level Before Years ('Minimum Experience Level 7 years')",
+            "title": "Manager: Foreign Exchange Operations",
+            "company": "Nedbank",
+            "location": "Johannesburg, South Africa",
+            "description": "Minimum Experience Level 7 years in financial markets and 3 years in a managerial role.",
+            "expect_match": False,
+            "disqualify_keyword": "experience"
+        },
+        {
             "name": "Disqualification Case 7: Rigid Degree (CA(SA) Required)",
             "title": "Commercial Strategy Analyst",
             "company": "Investec",
