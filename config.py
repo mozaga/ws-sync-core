@@ -321,7 +321,7 @@ RIGID_DEGREE_DISQUALIFIERS = [
     r"\bstem\s+(?:degree|qualification|graduate)\b",
 
     # 3. Rigid Finance, Accounting, Legal & Postgraduate Mandates
-    r"\bca\s*\(sa\)\b",
+    r"\bca\s*\(sa\)",
     r"\bcfa\b",
     r"\bcima\b",
     r"\bactuarial\b",
