@@ -18,6 +18,7 @@ from config import (
     SA_LOCATION_KEYWORDS,
     TRUE_GLOBAL_REMOTE_KEYWORDS,
     FOREIGN_LOCATION_DISQUALIFIERS,
+    DESCRIPTION_FOREIGN_LOCK_PATTERNS,
     AGENCY_DISQUALIFIERS,
     CONTRACT_DISQUALIFIERS,
     SALES_DISQUALIFIERS,
@@ -171,6 +172,22 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
 
     if not is_sa_local and not is_true_global:
         return {"is_match": False, "disqualify_reason": f"Disqualified: Location is not in South Africa or true worldwide remote ('{location}')"}
+
+    # --- 3B. HARD FILTER: DEEP DESCRIPTION SCAN FOR HIDDEN 'REMOTE - US' / FOREIGN LOCKS ---
+    # Many remote boards label a job 'Worldwide' or 'Remote' in the header, but inside the description
+    # it says 'Remote - US', 'Must reside in the United States', or 'Eligible to work in the US'.
+    if not is_sa_local and desc_lower:
+        explicitly_welcomes_sa_or_emea = bool(
+            re.search(r"\b(?:south africa|emea|africa)\b", desc_lower) or re.search(r"\b(?:south africa|emea|africa)\b", loc_lower)
+        )
+        if not explicitly_welcomes_sa_or_emea:
+            for lock_pat in DESCRIPTION_FOREIGN_LOCK_PATTERNS:
+                lock_m = re.search(lock_pat, desc_lower)
+                if lock_m:
+                    return {
+                        "is_match": False,
+                        "disqualify_reason": f"Disqualified: Hidden foreign country restriction in description ('{lock_m.group(0)}')",
+                    }
 
     location_type = "SA_LOCAL" if is_sa_local else "GLOBAL_PERMANENT"
 

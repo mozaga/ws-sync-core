@@ -451,6 +451,22 @@ FOREIGN_LOCATION_DISQUALIFIERS = [
     "central europe",
 ]
 
+# Hidden Foreign Location Locks Inside Job Descriptions:
+# Catches jobs whose header claims "Remote" or "Worldwide", but when you read the description
+# it says "Remote - US", "Must reside in the United States", "US work authorization", etc.
+DESCRIPTION_FOREIGN_LOCK_PATTERNS = [
+    r"\bremote\s*[-–,:]\s*(?:us|usa|u\.s\.|united states|uk|united kingdom|canada|india|australia|germany|france)\b",
+    r"\b(?:us|usa|u\.s\.|united states|uk|united kingdom|canada|india)\s*[-–,:]\s*remote\b",
+    r"\bremote\s*\(\s*(?:us|usa|u\.s\.|united states|uk|united kingdom|canada|india)(?:\s+only)?\s*\)",
+    r"\bremote\s+within\s+(?:the\s+)?(?:us|usa|u\.s\.|united states|canada|uk|united kingdom|eu|europe)\b",
+    r"\bremotely\s+(?:from\s+)?(?:anywhere\s+)?(?:in|within)\s+(?:the\s+)?(?:us|usa|u\.s\.|united states|canada|uk|united kingdom)\b",
+    r"\b(?:must|required to)\s+(?:be\s+)?(?:located|based|reside|living|residing)\s+in\s+(?:the\s+)?(?:us|usa|u\.s\.|united states|uk|united kingdom|canada|india|australia)\b",
+    r"\b(?:authorized|eligible|legally\s+authorized)\s+to\s+work\s+in\s+(?:the\s+)?(?:us|usa|u\.s\.|united states|uk|united kingdom|canada)\b",
+    r"\b(?:us|u\.s\.|united states|uk|canadian)\s+(?:work\s+authorization|citizenship|residents?\s+only|based\s+only)\b",
+    r"\bposition\s+is\s+(?:only\s+)?open\s+to\s+residents\s+of\s+(?:the\s+)?(?:us|usa|united states|uk|united kingdom|canada)\b",
+    r"\bwhere\s+[a-z0-9_]+\s+is\s+a\s+registered\s+employer\s+in\s+the\s+(?:us|united states|uk)\b",
+]
+
 # Strict Anti-Agency Keywords (If found in company name or description intro, discard)
 AGENCY_DISQUALIFIERS = [
     "marketing agency",

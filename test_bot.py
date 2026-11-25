@@ -285,6 +285,15 @@ def run_tests():
             "description": "Commercial strategy.",
             "expect_match": False,
             "disqualify_keyword": "country-restricted"
+        },
+        {
+            "name": "Disqualification Case 14: Hidden 'Remote - US' inside Description (Fake Worldwide Header)",
+            "title": "Product Operations Manager",
+            "company": "Smartsheet",
+            "location": "Remote (Anywhere in the World)",
+            "description": "Headquarters: Remote - US. You may work remotely from anywhere in the US where Smartsheet is a registered employer. Must be authorized to work in the United States.",
+            "expect_match": False,
+            "disqualify_keyword": "hidden foreign"
         }
     ]
 

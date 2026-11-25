@@ -185,14 +185,30 @@ def fetch_weworkremotely_jobs() -> list:
                 company, title = "Global Remote", full_title
 
             region = html.unescape(reg_m.group(1).strip()) if reg_m else "Anywhere in the World"
-            location = f"Remote ({region})"
+            raw_desc = html.unescape(desc_m.group(1)) if desc_m else ""
+
+            # Extract the TRUE location from WeWorkRemotely's "Headquarters: ..." line in description
+            # (WeWorkRemotely often puts <region>Anywhere in the World</region> when Headquarters says "Remote, US")
+            hq_m = re.search(r"Headquarters:\s*([^\n\r<]+)", raw_desc, re.IGNORECASE)
+            if hq_m:
+                real_hq_loc = strip_html(hq_m.group(1)).strip(" -–,;")
+                if real_hq_loc.lower() == "remote":
+                    # Bare "Remote" in WWR Headquarters without "Anywhere in the World" in body is usually US-locked
+                    if "anywhere in the world" in raw_desc.lower() or "worldwide" in raw_desc.lower() or "emea" in raw_desc.lower():
+                        location = f"Remote ({region})"
+                    else:
+                        location = "Remote (Unspecified Region)"
+                else:
+                    location = real_hq_loc
+            else:
+                location = f"Remote ({region})"
 
             try:
                 epoch = parsedate_to_datetime(pub_m.group(1).strip()).timestamp() if pub_m else time.time()
             except Exception:
                 epoch = time.time()
 
-            desc = strip_html(html.unescape(desc_m.group(1))) if desc_m else ""
+            desc = strip_html(raw_desc)
 
             jobs.append({
                 "id": generate_job_hash(company, title, job_url),
@@ -204,5 +220,54 @@ def fetch_weworkremotely_jobs() -> list:
                 "published_at": epoch,
                 "source": "weworkremotely",
             })
+
+    return jobs
+
+
+def fetch_himalayas_jobs() -> list:
+    """
+    Fetches remote startup jobs from Himalayas public JSON API (himalayas.app/jobs/api).
+    Enforces strict locationRestrictions and timezoneRestrictions (must include UTC+2 / Worldwide / SA / EMEA).
+    """
+    url = "https://himalayas.app/jobs/api?limit=50"
+    data = fetch_json(url, timeout=12)
+    if not data or "jobs" not in data:
+        return []
+
+    jobs = []
+    for item in data.get("jobs", []):
+        company = item.get("companyName", "Unknown")
+        title = item.get("title", "")
+        job_url = item.get("applicationLink") or item.get("guid", "")
+        if not title or not job_url:
+            continue
+
+        loc_restr = item.get("locationRestrictions") or []
+        tz_restr = item.get("timezoneRestrictions") or []
+
+        # If timezone restrictions are set and do NOT include South Africa's timezone window (UTC+0 to UTC+3), skip immediately
+        if tz_restr and not any(0 <= float(tz) <= 3 for tz in tz_restr if isinstance(tz, (int, float))):
+            continue
+
+        if not loc_restr:
+            location = "Remote (Worldwide)"
+        else:
+            location = "Remote (" + ", ".join(str(x) for x in loc_restr) + ")"
+
+        emp_type = item.get("employmentType", "")
+        desc = strip_html(item.get("description", ""))
+        if emp_type:
+            desc = f"Employment Type: {emp_type}. {desc}"
+
+        jobs.append({
+            "id": generate_job_hash(company, title, job_url),
+            "company": company,
+            "title": title,
+            "location": location,
+            "url": job_url,
+            "description": desc,
+            "published_at": parse_to_epoch(item.get("pubDate")),
+            "source": "himalayas",
+        })
 
     return jobs

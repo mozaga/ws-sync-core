@@ -22,7 +22,8 @@ from fetchers.remote_feeds import (
     fetch_remoteok_jobs,
     fetch_remotive_jobs,
     fetch_jobicy_jobs,
-    fetch_weworkremotely_jobs
+    fetch_weworkremotely_jobs,
+    fetch_himalayas_jobs
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -102,6 +103,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
     # 4. Scrape Public Remote feeds
     try:
         all_jobs.extend(fetch_weworkremotely_jobs())
+        all_jobs.extend(fetch_himalayas_jobs())
         all_jobs.extend(fetch_arbeitnow_jobs())
         all_jobs.extend(fetch_remoteok_jobs())
         all_jobs.extend(fetch_remotive_jobs())
