@@ -36,15 +36,33 @@ def init_db():
     conn.close()
 
 
+COMPANY_ALIASES = {
+    "foschini": "tfg",
+    "tfg": "tfg",
+    "first national bank": "fnb",
+    "firstrand": "fnb",
+    "pricewaterhousecoopers": "pwc",
+    "takealot com": "takealot",
+}
+
+
 def normalize_company_and_title(company: str, title: str) -> tuple[str, str]:
     """
     Normalizes company and title across job boards so the same job posted on
-    LinkedIn, PNet, CareerJunction, or Greenhouse is never sent twice.
-    Example: 'Lesaka Technologies Inc.' -> 'lesaka technologies'
+    LinkedIn, Indeed, PNet, CareerJunction, or Greenhouse is never sent twice.
+    Example: 'TFG (The Foschini Group)' / 'The Foschini Group' / 'TFG' -> 'tfg'
     """
     comp = (company or "").strip().lower()
-    comp = re.sub(r"\b(?:pty|ltd|inc|llc|plc|corp|corporation|limited|group|holdings|sa|south africa)\b\.?", " ", comp)
+    comp = re.sub(
+        r"\b(?:the|pty|ltd|inc|llc|plc|corp|corporation|limited|group|holdings|bank|financial|services|careers|africa|sa|south africa)\b\.?",
+        " ",
+        comp,
+    )
     comp = re.sub(r"[^a-z0-9]+", " ", comp).strip()
+    for alias_key, canonical in COMPANY_ALIASES.items():
+        if alias_key in comp.split() or alias_key in comp:
+            comp = canonical
+            break
 
     ttl = (title or "").strip().lower()
     ttl = re.sub(r"[^a-z0-9]+", " ", ttl).strip()
@@ -69,17 +87,19 @@ def is_job_seen(job_id: str, company: str = "", title: str = "") -> bool:
         conn.close()
         return True
 
-    # Secondary check against existing rows from before cross-platform hash normalization
+    # Secondary cross-board check against all previously seen/notified rows
     if company and title:
         norm_c, norm_t = normalize_company_and_title(company, title)
-        cursor.execute(
-            "SELECT company, title FROM seen_jobs WHERE notified = 1"
-        )
+        cursor.execute("SELECT company, title, notified FROM seen_jobs")
         for row in cursor.fetchall():
             rc, rt = normalize_company_and_title(row["company"], row["title"])
-            if rc == norm_c and rt == norm_t:
-                conn.close()
-                return True
+            if rt == norm_t:
+                # Match if normalized company matches, shares prefix/substring, or title is a specific multi-word role already notified
+                comp_match = (rc == norm_c) or (rc and norm_c and (rc in norm_c or norm_c in rc))
+                specific_notified_title = (row["notified"] == 1 and len(norm_t.split()) >= 4)
+                if comp_match or specific_notified_title:
+                    conn.close()
+                    return True
 
     conn.close()
     return False

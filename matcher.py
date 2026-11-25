@@ -192,7 +192,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     location_type = "SA_LOCAL" if is_sa_local else "GLOBAL_PERMANENT"
 
     # If it is global remote (or US/UK/EU hiring into SA), verify it is NOT a contract/freelance role
-    is_contract_title = bool(re.search(r"\b(?:contract|contractor|freelance|temp|temporary|part-time)\b", title_lower))
+    is_contract_title = bool(re.search(r"\b(?:contract|contractor|freelance|temp|temporary|part-time|ftc)\b", title_lower))
     is_contract_desc = any(kw in combined_text for kw in CONTRACT_DISQUALIFIERS)
     is_contract = is_contract_title or is_contract_desc
     is_explicit_permanent = any(kw in combined_text for kw in PERMANENT_INDICATORS)
