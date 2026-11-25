@@ -297,14 +297,12 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\bstarter\b",
 ]
 
-# Experience Disqualifiers: Any role requiring 6+ years of EXPERIENCE is dropped
-# Supports domain words between "years" and "experience" (e.g. "10 years project management experience"),
-# "Minimum Experience Level 7 years", curly apostrophes (years’), and en-dashes (5–10 years),
-# while capping at 6-20 years so company history ("over 100 years of history") is never false-flagged.
+# Experience Disqualifiers: Any role requiring a MINIMUM of 6+ years of EXPERIENCE is dropped.
+# Ranges starting at 1-5 years (e.g. "3-6 years", "4-7 years", "5-10 years") are ALLOWED by matcher.py
+# because the minimum requirement is <= 5 years.
 EXPERIENCE_DISQUALIFIER_PATTERNS = [
     r"\b(?:[6-9]|1[0-9]|20)\+?\s*(?:to\s*\d+\s*|[-\u2013\u2014]\s*\d+\s*)?years?['\u2019]?\s+(?:of\s+)?(?:[a-z/&-]+\s+){0,5}experience\b",
     r"\b(?:minimum|at\s+least|essential|required|experience(?:\s+level|\s+required)?)\s*[:\-\u2013\u2014]?\s*(?:of\s+|minimum\s+)?(?:[6-9]|1[0-9]|20)\+?\s*(?:to\s*\d+\s*|[-\u2013\u2014]\s*\d+\s*)?years?\b",
-    r"\b5\s*(?:to|[-\u2013\u2014])\s*(?:[8-9]|1[0-5])\s*years?['\u2019]?\s+(?:of\s+)?(?:[a-z/&-]+\s+){0,4}experience\b",
 ]
 
 # Rigid & Technical Qualification Disqualifiers:

@@ -119,11 +119,18 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     if any(q in desc_lower[:800] for q in ["quota-carrying", "cold call", "telemarketing", "commission only", "commission-based"]):
         return {"is_match": False, "disqualify_reason": "Disqualified: Sales quota / commission detected in description"}
 
-    # --- 1C. HARD FILTER: 6+ YEARS EXPERIENCE DISQUALIFIER ---
+    # --- 1C. HARD FILTER: 6+ YEARS MINIMUM EXPERIENCE DISQUALIFIER ---
+    # Allows ranges whose minimum bound is 1-5 years (e.g. "3-6 years", "4-7 years", "5-10 years")
     for exp_pat in EXPERIENCE_DISQUALIFIER_PATTERNS:
-        match_exp = re.search(exp_pat, desc_lower) or re.search(exp_pat, title_lower)
-        if match_exp:
-            return {"is_match": False, "disqualify_reason": f"Disqualified: Requires 6+ years of experience ('{match_exp.group(0)}')"}
+        for text_source in (desc_lower, title_lower):
+            for match_exp in re.finditer(exp_pat, text_source):
+                prefix = text_source[max(0, match_exp.start() - 12) : match_exp.start()]
+                if re.search(r"\b[1-5]\s*(?:to|[-\u2013\u2014]|or)\s*$", prefix):
+                    continue
+                return {
+                    "is_match": False,
+                    "disqualify_reason": f"Disqualified: Requires 6+ years of experience ('{match_exp.group(0)}')",
+                }
 
     # --- 1D. HARD FILTER: TECHNICAL & RIGID QUALIFICATION DISQUALIFIER ---
     # Musa holds a Bachelor's in Strategic Communications.

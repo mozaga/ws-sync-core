@@ -124,6 +124,15 @@ def run_tests():
             "min_score": 85
         },
         {
+            "name": "Target Case 13: Experience Range Starting at 5 Years ('5–10 years’ experience' -> Qualifies!)",
+            "title": "Business Integration & Operations Specialist",
+            "company": "Nedbank",
+            "location": "Johannesburg, South Africa",
+            "description": "Minimum Experience Level: 5–10 years’ experience within Business Banking operations, commercial strategy, and reporting dashboards (3 to 6 years in digital analytics).",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
             "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
             "title": "Product Operations Lead",
             "company": "Vivid Media Digital Agency",
