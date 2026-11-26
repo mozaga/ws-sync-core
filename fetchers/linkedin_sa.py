@@ -129,7 +129,7 @@ def fetch_linkedin_sa_jobs() -> list:
             encoded_q = urllib.parse.quote(query)
             url = (
                 f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-                f"?keywords={encoded_q}&location=South%20Africa&f_TPR={tpr_window}&sortBy=DD&start=0"
+                f"?keywords={encoded_q}&location=Gauteng%2C%20South%20Africa&f_TPR={tpr_window}&sortBy=DD&start=0"
             )
             raw_html = make_request(url, timeout=10)
             if not raw_html:

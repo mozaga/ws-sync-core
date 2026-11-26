@@ -74,7 +74,8 @@ def fetch_careerjunction_jobs() -> list:
             time.sleep(1.0)
 
         encoded_q = urllib.parse.quote_plus(query)
-        url = f"https://www.careerjunction.co.za/jobs/results?keywords={encoded_q}&sort=Date"
+        # location=2747 restricts CareerJunction results strictly to Gauteng
+        url = f"https://www.careerjunction.co.za/jobs/results?keywords={encoded_q}&location=2747&sort=Date"
         raw_html = make_request(url, timeout=12)
         if not raw_html:
             continue

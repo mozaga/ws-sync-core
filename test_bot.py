@@ -18,7 +18,7 @@ def run_tests():
             "name": "Target Case 1: In-House SA Product Manager (Yoco)",
             "title": "Product Manager - Merchant Growth",
             "company": "Yoco",
-            "location": "Cape Town, South Africa (Hybrid)",
+            "location": "Rosebank, Johannesburg, South Africa (Hybrid)",
             "description": "We are seeking a Product Manager to drive merchant onboarding funnel optimization. Experience with SQL, A/B testing, and cross-functional teams required. Full-time permanent.",
             "published_at": time.time() - 3600, # 1 hour ago
             "expect_match": True,
@@ -46,7 +46,7 @@ def run_tests():
             "name": "Target Case 4: Major Retail Enterprise (ShopriteX / Checkers Sixty60)",
             "title": "Product Manager - Digital Customer Journeys",
             "company": "Shoprite Group",
-            "location": "Cape Town, South Africa",
+            "location": "Johannesburg, Gauteng, South Africa",
             "description": "ShopriteX is hiring a Product Manager to lead customer journeys on Checkers Sixty60. Requires SQL, A/B testing, and cross-functional leadership.",
             "expect_match": True,
             "min_score": 85
@@ -64,7 +64,7 @@ def run_tests():
             "name": "Target Case 6: In-House Customer Journey Specialist (Woolworths)",
             "title": "Customer Journey & Digital Analytics Specialist",
             "company": "Woolworths",
-            "location": "Cape Town, South Africa",
+            "location": "South Africa (Remote)",
             "description": "Optimize customer journey touchpoints across the Woolworths digital app and online store. Experience with Google Analytics, SQL, and A/B testing. 2-4 years experience.",
             "expect_match": True,
             "min_score": 85
@@ -91,7 +91,7 @@ def run_tests():
             "name": "Target Case 9: In-House CRM & Lifecycle Marketing Manager (Old Mutual)",
             "title": "CRM & Lifecycle Marketing Manager",
             "company": "Old Mutual",
-            "location": "Cape Town, South Africa",
+            "location": "Sandton, Johannesburg, South Africa",
             "description": "Lead customer retention, funnel conversion, and A/B testing across digital lifecycle channels. 3+ years experience.",
             "expect_match": True,
             "min_score": 85
@@ -100,7 +100,7 @@ def run_tests():
             "name": "Target Case 10: In-House Business Process Analyst (Sanlam)",
             "title": "Business Process Analyst",
             "company": "Sanlam",
-            "location": "Bellville, Cape Town, South Africa",
+            "location": "Centurion, Gauteng, South Africa",
             "description": "Analyze commercial processes, build Power BI dashboards, and support cross-functional operational transformation.",
             "expect_match": True,
             "min_score": 85
@@ -321,6 +321,15 @@ def run_tests():
             "description": "Headquarters: Remote - US. You may work remotely from anywhere in the US where Smartsheet is a registered employer. Must be authorized to work in the United States.",
             "expect_match": False,
             "disqualify_keyword": "hidden foreign"
+        },
+        {
+            "name": "Disqualification Case 15: Non-Gauteng SA Location (Cape Town / Western Cape On-Site)",
+            "title": "Business Process Analyst",
+            "company": "PPS",
+            "location": "Cape Town, Western Cape, South Africa",
+            "description": "On-site role at our Cape Town office analyzing business processes.",
+            "expect_match": False,
+            "disqualify_keyword": "outside gauteng"
         }
     ]
 

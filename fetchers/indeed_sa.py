@@ -49,6 +49,7 @@ GRAPHQL_TEMPLATE = """
 query GetJobData {{
   jobSearch(
     what: {what}
+    location: {{where: "Johannesburg, Gauteng", radius: 50, radiusUnit: MILES}}
     limit: 35
     sort: DATE
     filters: [{{ date: {{ field: "dateOnIndeed", start: "48h" }} }}]

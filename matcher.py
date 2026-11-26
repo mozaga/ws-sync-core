@@ -16,6 +16,7 @@ from config import (
     EXPERIENCE_DISQUALIFIER_PATTERNS,
     RIGID_DEGREE_DISQUALIFIERS,
     SA_LOCATION_KEYWORDS,
+    NON_GAUTENG_SA_DISQUALIFIERS,
     TRUE_GLOBAL_REMOTE_KEYWORDS,
     FOREIGN_LOCATION_DISQUALIFIERS,
     DESCRIPTION_FOREIGN_LOCK_PATTERNS,
@@ -154,8 +155,25 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         if agency_term in comp_lower or agency_term in desc_lower[:600]:
             return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
 
-    # --- 3. HARD FILTER: STRICT LOCATION RULES ---
-    is_sa_local = any(kw in loc_lower for kw in SA_LOCATION_KEYWORDS)
+    # --- 3. HARD FILTER: STRICT LOCATION RULES (GAUTENG / JOHANNESBURG OR TRUE REMOTE) ---
+    has_gauteng_or_remote_sa = any(kw in loc_lower for kw in SA_LOCATION_KEYWORDS)
+    has_non_gauteng_sa = any(kw in loc_lower for kw in NON_GAUTENG_SA_DISQUALIFIERS)
+    is_remote_anywhere_in_sa = ("remote" in loc_lower or "work from home" in loc_lower) and (
+        "south africa" in loc_lower or has_gauteng_or_remote_sa or has_non_gauteng_sa
+    )
+
+    # Disqualify non-Gauteng SA locations (e.g. Cape Town, Durban, Western Cape) unless it also lists Gauteng/JHB or is Remote
+    if has_non_gauteng_sa and not has_gauteng_or_remote_sa and not is_remote_anywhere_in_sa:
+        return {
+            "is_match": False,
+            "disqualify_reason": f"Disqualified: Outside Gauteng/Johannesburg ('{location}')",
+        }
+
+    # Allow bare 'South Africa' only if neither location nor description locks it to a non-Gauteng city
+    is_bare_sa = loc_lower in ("south africa", "south africa, south africa", "za", "none, south africa") and not any(
+        kw in desc_lower[:400] for kw in NON_GAUTENG_SA_DISQUALIFIERS
+    )
+    is_sa_local = has_gauteng_or_remote_sa or is_remote_anywhere_in_sa or is_bare_sa
 
     # Check if explicitly open to Worldwide / Global / EMEA / Africa
     # Prevent scoped country phrases like "Anywhere in France" or "EMEA - Germany" from counting as global
