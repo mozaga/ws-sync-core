@@ -392,12 +392,13 @@ def run_tests():
         }
     ]
     subj, plain, html = build_newsletter_content(sample_jobs)
-    assert "2 New Qualified In-House Roles" in subj
-    assert "93%" in subj
+    assert "[Sync]" in subj
+    assert "Ref #93" in subj
     assert "Yoco" in html
     assert "Woolworths" in html
-    assert "Opportunity Digest" in html
-    print("✅ Newsletter Digest template generated successfully!")
+    assert "Synced Reference Notes" in html
+    assert "Automated cloud workspace sync complete" in html
+    print("✅ Discreet Workspace Sync template & two-tier layout generated successfully!")
 
     # Verify Office Hours Blackout weekend immunity
     from run import is_office_hours_blackout

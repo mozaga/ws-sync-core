@@ -155,30 +155,43 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
             job["notified"] = 0
             record_job(job)
 
-    # 5. Check Office Blackout Window (07:30 to 17:00 SAST)
+    # 5. Check Office Blackout Window (07:30 to 17:00 SAST) with Idea 4B: "New-New" (<90 mins) VIP Bypass
     in_blackout = is_office_hours_blackout() and not force_send
 
     if in_blackout:
-        if newly_qualified_jobs:
-            logger.info(f"🔒 Office hours blackout active (07:30 - 17:00 SAST). Buffering {len(newly_qualified_jobs)} matches silently without email.")
-            for j in newly_qualified_jobs:
+        vip_new_drops = [j for j in newly_qualified_jobs if j.get("hours_ago", 99.0) <= 1.5]
+        regular_daytime_jobs = [j for j in newly_qualified_jobs if j.get("hours_ago", 99.0) > 1.5]
+
+        if regular_daytime_jobs:
+            logger.info(
+                f"🔒 Office hours blackout active (07:30 - 17:00 SAST). "
+                f"Buffering {len(regular_daytime_jobs)} catch-up matches until 17:00."
+            )
+            for j in regular_daytime_jobs:
                 j["notified"] = 0
                 record_job(j)
-        else:
-            logger.info("🔒 Office hours blackout active. No new jobs found. Silent mode.")
-        return len(newly_qualified_jobs)
 
-    # Outside office hours: Gather any newly found jobs + any buffered daytime jobs
-    from database import get_unnotified_matches
-    buffered_jobs = get_unnotified_matches()
-    
-    # Merge newly qualified with buffered (avoiding duplicates)
-    seen_ids = set()
-    combined_to_send = []
-    for j in newly_qualified_jobs + buffered_jobs:
-        if j["id"] not in seen_ids:
-            seen_ids.add(j["id"])
-            combined_to_send.append(j)
+        if not vip_new_drops:
+            logger.info("🔒 Office hours blackout active. No <90m VIP drops this sweep. Silent mode.")
+            return len(regular_daytime_jobs)
+
+        logger.info(
+            f"⚡ VIP NEW-NEW BYPASS: {len(vip_new_drops)} brand-new (<90m old) role(s) detected during office hours! "
+            f"Dispatching discreet Workspace Sync alert immediately."
+        )
+        combined_to_send = vip_new_drops
+    else:
+        # Outside office hours: Gather any newly found jobs + any buffered daytime jobs
+        from database import get_unnotified_matches
+        buffered_jobs = get_unnotified_matches()
+
+        # Merge newly qualified with buffered (avoiding duplicates)
+        seen_ids = set()
+        combined_to_send = []
+        for j in newly_qualified_jobs + buffered_jobs:
+            if j["id"] not in seen_ids:
+                seen_ids.add(j["id"])
+                combined_to_send.append(j)
 
     # 6. Dispatch Curated Digest if matches exist (Ultra-Fresh Sorted First & Company Diversity)
     if combined_to_send:

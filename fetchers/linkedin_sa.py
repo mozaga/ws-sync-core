@@ -111,10 +111,12 @@ def fetch_linkedin_sa_jobs() -> list:
     seen_urns = set()
     raw_cards = []
 
-    # Two time windows:
-    # 1. r21600 (Last 6 Hours) -> Forces LinkedIn's 10-card limit to return ONLY brand-new (<6h) jobs immediately
-    # 2. r86400 (Last 24 Hours) -> Safety net so overnight or midday roles are never missed
+    # Three time windows:
+    # 1. r3600  (Last 60 Minutes) -> Sniper pass: catches brand-new drops (<1h) with zero competition from older posts
+    # 2. r21600 (Last 6 Hours)    -> Forces LinkedIn's 10-card limit to return fresh (<6h) jobs immediately
+    # 3. r86400 (Last 24 Hours)   -> Safety net so overnight or midday roles are never missed
     search_passes = [
+        ("r3600", LINKEDIN_SA_QUERIES),
         ("r21600", LINKEDIN_SA_QUERIES),
         ("r86400", LINKEDIN_SA_QUERIES),
     ]

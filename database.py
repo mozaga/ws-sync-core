@@ -150,7 +150,14 @@ def get_unnotified_matches() -> list:
     cursor.execute("SELECT * FROM seen_jobs WHERE match_score >= 50 AND notified = 0 ORDER BY match_score DESC")
     rows = cursor.fetchall()
     jobs = []
+    now_utc = datetime.utcnow()
     for r in rows:
+        try:
+            disc_dt = datetime.fromisoformat(r["discovered_at"])
+            buffered_hours = max(3.5, (now_utc - disc_dt).total_seconds() / 3600.0 + 2.0)
+        except Exception:
+            buffered_hours = 6.0
+
         jobs.append({
             "id": r["id"],
             "company": r["company"],
@@ -159,6 +166,7 @@ def get_unnotified_matches() -> list:
             "url": r["url"],
             "source": r["source"],
             "match_score": r["match_score"],
+            "hours_ago": buffered_hours,
             "reason": r["reason"],
             "talking_points": ["Queued during daytime office hours for privacy.", "Direct match for your analytics & strategy background."],
             "matched_strengths": ["In-House Opportunity", "Discreet Queue"]

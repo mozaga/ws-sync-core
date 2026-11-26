@@ -10,7 +10,7 @@ import logging
 import urllib.parse
 from datetime import datetime
 from fetchers.base import make_request
-from database import generate_job_hash
+from database import generate_job_hash, is_job_seen
 
 logger = logging.getLogger(__name__)
 
@@ -111,14 +111,21 @@ def fetch_careerjunction_jobs() -> list:
             if "south africa" not in location.lower():
                 location = f"{location}, South Africa"
 
+            job_hash = generate_job_hash(company, title, job_url)
+            pub_epoch = _parse_cj_date(date_str)
+            # Radar First-Seen Timestamping: if dated Today and never seen in previous 30-min sweeps,
+            # it dropped within the current 30-60 minute radar window
+            if (time.time() - pub_epoch) <= 7 * 3600.0 and not is_job_seen(job_hash, company, title):
+                pub_epoch = time.time() - (0.6 * 3600.0)
+
             discovered_jobs.append({
-                "id": generate_job_hash(company, title, job_url),
+                "id": job_hash,
                 "company": company,
                 "title": title,
                 "location": location,
                 "url": job_url,
                 "description": pos_type,
-                "published_at": _parse_cj_date(date_str),
+                "published_at": pub_epoch,
                 "source": "careerjunction_sa",
             })
 
