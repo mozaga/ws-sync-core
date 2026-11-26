@@ -156,14 +156,19 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
             return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
 
     # --- 3. HARD FILTER: STRICT LOCATION RULES (GAUTENG / JOHANNESBURG OR TRUE REMOTE) ---
-    has_gauteng_or_remote_sa = any(kw in loc_lower for kw in SA_LOCATION_KEYWORDS)
-    has_non_gauteng_sa = any(kw in loc_lower for kw in NON_GAUTENG_SA_DISQUALIFIERS)
-    is_remote_anywhere_in_sa = ("remote" in loc_lower or "work from home" in loc_lower) and (
-        "south africa" in loc_lower or has_gauteng_or_remote_sa or has_non_gauteng_sa
+    has_gauteng_or_remote_sa = any(kw in loc_lower for kw in SA_LOCATION_KEYWORDS) or any(
+        kw in title_lower for kw in ("johannesburg", "gauteng", "sandton", "pretoria", "centurion", "midrand")
     )
+    loc_and_title_and_intro = f"{loc_lower} {title_lower} {desc_lower[:350]}"
+    has_non_gauteng_sa = any(
+        re.search(r"\b" + re.escape(kw) + r"\b", loc_and_title_and_intro) for kw in NON_GAUTENG_SA_DISQUALIFIERS
+    )
+    is_remote_anywhere_in_sa = ("remote" in loc_lower or "work from home" in loc_lower) and (
+        "south africa" in loc_lower or has_gauteng_or_remote_sa
+    ) and not any(re.search(r"\b" + re.escape(kw) + r"\b", f"{loc_lower} {title_lower}") for kw in NON_GAUTENG_SA_DISQUALIFIERS)
 
-    # Disqualify non-Gauteng SA locations (e.g. Cape Town, Durban, Western Cape) unless it also lists Gauteng/JHB or is Remote
-    if has_non_gauteng_sa and not has_gauteng_or_remote_sa and not is_remote_anywhere_in_sa:
+    # Disqualify non-Gauteng SA locations (e.g. Cape Town, George, Tyger Valley, Durban, Western Cape)
+    if has_non_gauteng_sa and not has_gauteng_or_remote_sa:
         return {
             "is_match": False,
             "disqualify_reason": f"Disqualified: Outside Gauteng/Johannesburg ('{location}')",
