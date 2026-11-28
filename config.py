@@ -428,6 +428,9 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\bmotorcycle\b",
     r"\bmanufacturing analyst\b",
     r"\bmanufacturing\b",
+    r"\bconstruction\b",
+    r"\bfuel systems\b",
+    r"\baerospace\b",
     r"\bmechanical\b",
     r"\bmining\b",
     r"\bfactory\b",
@@ -831,6 +834,8 @@ AGENCY_DISQUALIFIERS = [
     "ad ignite",
     "outsourcing",
     "masa outsourcing",
+    "kelly",
+    "network engineering",
 ]
 
 # Non-Permanent / Contract Disqualifiers
