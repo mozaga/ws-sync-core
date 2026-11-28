@@ -124,23 +124,44 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
 
     # --- 1D. HARD FILTER: TECHNICAL & RIGID QUALIFICATION DISQUALIFIER ---
     # Reject roles demanding Computer Science, Software Engineering, Engineering, Quantitative, or CA(SA)/CFA degrees
-    # unless Communications or Marketing is explicitly listed alongside it as an accepted alternative degree.
+    # unless Communications, Marketing, Business, or Commerce (BCom) is explicitly listed alongside it as an accepted alternative degree.
     for deg_pat in RIGID_DEGREE_DISQUALIFIERS:
         for match_deg in re.finditer(deg_pat, desc_lower):
             matched_term = match_deg.group(0)
-            window = desc_lower[max(0, match_deg.start() - 80) : min(len(desc_lower), match_deg.end() + 80)]
+            window = desc_lower[max(0, match_deg.start() - 100) : min(len(desc_lower), match_deg.end() + 100)]
             is_strictly_mandatory = any(w in window for w in ["mandatory", "must have a degree in computer", "strictly", "only"])
-            allows_comms_or_mktg = bool(re.search(r"\b(?:communications?|marketing|media|brand|public relations)\b", window))
-            if is_strictly_mandatory or not allows_comms_or_mktg:
+            allows_comms_mktg_or_bcom = bool(
+                re.search(
+                    r"\b(?:communications?|marketing|media|brand|public relations|business|commerce|b\.?com|commercial|management|social science|humanities|arts)\b",
+                    window,
+                )
+            )
+            if is_strictly_mandatory or not allows_comms_mktg_or_bcom:
                 return {
                     "is_match": False,
                     "disqualify_reason": f"Disqualified: Technical or non-fit qualification required ('{matched_term}')",
                 }
 
     # --- 2. HARD FILTER: STRICT ANTI-AGENCY SHIELD ---
+    #Broad single-word recruitment/agency terms ("talent", "recruit", "personnel", "placements", "resourcing", "staffing")
+    # must ONLY be checked in the COMPANY NAME so normal in-house job descriptions saying
+    # "we are looking for a talented specialist" or "our talent acquisition team will contact you" are never falsely rejected!
+    COMPANY_ONLY_AGENCY_TERMS = {
+        "talent",
+        "recruit",
+        "cruit",
+        "personnel",
+        "placements",
+        "resourcing",
+        "staffing",
+        "outsourcing",
+        "consulting agency",
+        "search group",
+    }
     for agency_term in AGENCY_DISQUALIFIERS:
-        # Check company name and description
-        if agency_term in comp_lower or agency_term in desc_lower[:600]:
+        if agency_term in comp_lower:
+            return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
+        if agency_term not in COMPANY_ONLY_AGENCY_TERMS and agency_term in desc_lower[:600]:
             return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
 
     # --- 3. HARD FILTER: STRICT LOCATION RULES (GAUTENG / JOHANNESBURG OR TRUE REMOTE) ---

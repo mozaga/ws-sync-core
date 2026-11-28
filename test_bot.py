@@ -133,6 +133,24 @@ def run_tests():
             "min_score": 85
         },
         {
+            "name": "Target Case 14: In-House Intro Mentioning 'Talents' or 'Recruitment Process' (World Fuel / M-KOPA)",
+            "title": "Senior Digital Marketing Specialist",
+            "company": "World Fuel",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "We are industry leaders due to the innumerable talents of our team. Our recruitment process is fast. Seeking a talented digital marketer with a degree in Marketing or Communications, 4+ years experience in campaign operations and Google Analytics.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 15: Multi-Disciplinary BA Degree List ('BCom, Computer Science or Engineering' -> Qualifies!)",
+            "title": "Business Analyst",
+            "company": "Seacom Ltd",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "EDUCATION: Minimum B.Com, Business, Computer Science or Engineering Degree. 4-5 years experience in business process mapping, customer journeys, and Agile user stories.",
+            "expect_match": True,
+            "min_score": 80
+        },
+        {
             "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
             "title": "Product Operations Lead",
             "company": "Vivid Media Digital Agency",

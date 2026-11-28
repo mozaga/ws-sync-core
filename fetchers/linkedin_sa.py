@@ -21,16 +21,40 @@ from config import (
 
 logger = logging.getLogger(__name__)
 
-# Multi-disciplinary search queries covering target tracks + qualification keywords:
-LINKEDIN_SA_QUERIES = [
-    "Business Analyst OR Operations Analyst OR Commercial Analyst OR Process Analyst",
-    "Strategy OR Business Operations OR Operations Manager OR Operations Specialist",
-    "Marketing Manager OR Brand Manager OR Growth Marketing OR Digital Marketing",
-    "Communications Manager OR Corporate Communications OR Content Strategist OR Campaign Manager",
-    "Customer Experience OR Customer Success Manager OR Customer Insights OR CRM Manager",
-    "Product Manager OR Product Owner OR Project Manager OR Program Manager",
-    "Data Analyst OR BI Analyst OR Digital Analytics OR Market Research",
-    "\"Strategic Communications\" OR \"Marketing Degree\" OR \"Marketing Qualification\" OR \"Customer Journey\" OR \"Google Analytics\"",
+# Focused search queries across all 6 target pillars (kept concise so LinkedIn's 10-card-per-query cap
+# gives each career track its own dedicated 10 slots instead of crowding 4 tracks into 10 slots):
+LINKEDIN_SA_SNIPER_QUERIES = [
+    "Business Analyst OR Process Analyst OR Commercial Analyst",
+    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Marketing Manager OR Brand Manager OR Digital Marketing",
+    "CRM Manager OR Campaign Manager OR Growth Marketing",
+    "Communications Manager OR Corporate Communications OR Content Manager",
+    "Customer Experience OR Customer Success Manager OR Customer Journey",
+    "Product Manager OR Product Owner OR Project Manager",
+    "Data Analyst OR BI Analyst OR Market Research",
+]
+
+LINKEDIN_SA_DEEP_QUERIES = [
+    "Business Analyst",
+    "Process Analyst OR Business Process",
+    "Commercial Analyst OR Strategy Analyst",
+    "Operations Manager",
+    "Operations Specialist OR Business Operations",
+    "Marketing Manager",
+    "Brand Manager",
+    "Digital Marketing OR Performance Marketing",
+    "CRM Manager OR Lifecycle Marketing",
+    "Campaign Manager OR Marketing Specialist",
+    "Communications Manager OR Communications Specialist",
+    "Corporate Communications OR Public Relations",
+    "Content Manager OR Social Media Manager",
+    "Customer Experience OR CX Manager",
+    "Customer Success Manager OR Client Success",
+    "Product Manager",
+    "Product Owner OR Product Analyst",
+    "Project Manager OR Programme Manager",
+    "Data Analyst OR BI Analyst",
+    "Market Research OR Customer Insights",
 ]
 
 
@@ -114,18 +138,18 @@ def fetch_linkedin_sa_jobs() -> list:
     # Three time windows:
     # 1. r3600  (Last 60 Minutes) -> Sniper pass: catches brand-new drops (<1h) with zero competition from older posts
     # 2. r21600 (Last 6 Hours)    -> Forces LinkedIn's 10-card limit to return fresh (<6h) jobs immediately
-    # 3. r86400 (Last 24 Hours)   -> Safety net so overnight or midday roles are never missed
+    # 3. r86400 (Last 24 Hours)   -> Deep 20-query sweep across every individual role title so each track gets its own 10-card allocation
     search_passes = [
-        ("r3600", LINKEDIN_SA_QUERIES),
-        ("r21600", LINKEDIN_SA_QUERIES),
-        ("r86400", LINKEDIN_SA_QUERIES),
+        ("r3600", LINKEDIN_SA_SNIPER_QUERIES),
+        ("r21600", LINKEDIN_SA_SNIPER_QUERIES),
+        ("r86400", LINKEDIN_SA_DEEP_QUERIES),
     ]
 
     req_count = 0
     for tpr_window, queries in search_passes:
         for query in queries:
             if req_count > 0:
-                time.sleep(1.8)
+                time.sleep(2.1)
             req_count += 1
 
             encoded_q = urllib.parse.quote(query)
@@ -135,7 +159,7 @@ def fetch_linkedin_sa_jobs() -> list:
             )
             raw_html = make_request(url, timeout=10)
             if not raw_html:
-                time.sleep(2.5)
+                time.sleep(3.2)
                 raw_html = make_request(url, timeout=10)
             if not raw_html:
                 continue
@@ -188,8 +212,8 @@ def fetch_linkedin_sa_jobs() -> list:
     discovered_jobs = []
     for item in raw_cards:
         description = ""
-        if not is_job_seen(item["id"]) and _is_candidate_card(item["title"], item["company"]):
-            time.sleep(1.6)
+        if not is_job_seen(item["id"], item["company"], item["title"]) and _is_candidate_card(item["title"], item["company"]):
+            time.sleep(2.0)
             description = fetch_linkedin_job_description(item["li_id"])
 
         item["description"] = description
