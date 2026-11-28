@@ -21,7 +21,7 @@ from config import (
 
 logger = logging.getLogger(__name__)
 
-# Multi-disciplinary search queries covering Musa's full background + qualification keywords:
+# Multi-disciplinary search queries covering target tracks + qualification keywords:
 LINKEDIN_SA_QUERIES = [
     "Business Analyst OR Operations Analyst OR Commercial Analyst OR Process Analyst",
     "Strategy OR Business Operations OR Operations Manager OR Operations Specialist",

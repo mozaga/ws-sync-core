@@ -28,7 +28,7 @@ def provision_cronjob_org(cronjob_api_key: str) -> bool:
     payload = {
         "job": {
             "url": target_url,
-            "title": "Musa Job Radar - 30-Min GitHub Actions Trigger",
+            "title": "ws-sync-core - 30-Min Cloud Sync Trigger",
             "enabled": True,
             "saveResponses": True,
             "requestMethod": 1,

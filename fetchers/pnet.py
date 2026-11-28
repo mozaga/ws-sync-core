@@ -1,6 +1,6 @@
 """
-PNet South Africa Job Portal Fetcher (pnet.co.za).
-Queries PNet across Musa's 6 target career pillars for fresh South African postings.
+PNet South Africa Portal Fetcher (pnet.co.za).
+Queries PNet across 6 target career pillars for fresh South African postings.
 """
 
 import re

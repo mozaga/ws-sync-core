@@ -1,11 +1,12 @@
 """
-Main Orchestrator for Musa's Job Radar Bot.
-Scans ATS boards & remote feeds, collects new matches, and delivers a curated newsletter digest.
+Main Orchestrator for Workspace Sync Core (ws-sync-core).
+Concurrently scans feed endpoints, deduplicates items, and dispatches workspace sync digests.
 """
 
 import time
 import argparse
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from config import TARGET_BOARDS
 from database import init_db, is_job_seen, record_job, mark_notified, get_stats
@@ -55,69 +56,41 @@ def is_office_hours_blackout() -> bool:
 
 def run_single_scan(dry_run: bool = False, force_send: bool = False):
     """
-    Executes one complete pass over all targets and sends a curated digest.
-    Suppresses email alerts during office hours (07:30 - 17:00 SAST).
+    Executes one complete pass over all targets concurrently and sends a curated digest.
+    Suppresses non-VIP alerts during office hours (07:30 - 17:00 SAST).
     """
-    logger.info("Starting job radar scan across Greenhouse, Lever, and Remote feeds...")
+    logger.info("Starting concurrent workspace sync across all feeds...")
     all_jobs = []
 
-    # 1. Scrape Greenhouse boards (Top SA scaleups + Global remote)
-    for board in TARGET_BOARDS.get("greenhouse", []):
-        try:
-            jobs = fetch_greenhouse_jobs(board)
-            all_jobs.extend(jobs)
-        except Exception as e:
-            logger.warning(f"Error fetching Greenhouse board '{board}': {e}")
+    tasks = []
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        for board in TARGET_BOARDS.get("greenhouse", []):
+            tasks.append(executor.submit(fetch_greenhouse_jobs, board))
+        for comp in TARGET_BOARDS.get("lever", []):
+            tasks.append(executor.submit(fetch_lever_jobs, comp))
+        for board in TARGET_BOARDS.get("ashby", []):
+            tasks.append(executor.submit(fetch_ashby_jobs, board))
 
-    # 2. Scrape Lever boards
-    for comp in TARGET_BOARDS.get("lever", []):
-        try:
-            jobs = fetch_lever_jobs(comp)
-            all_jobs.extend(jobs)
-        except Exception as e:
-            logger.warning(f"Error fetching Lever board '{comp}': {e}")
+        tasks.append(executor.submit(fetch_linkedin_sa_jobs))
+        tasks.append(executor.submit(fetch_indeed_sa_jobs))
+        tasks.append(executor.submit(fetch_pnet_jobs))
+        tasks.append(executor.submit(fetch_careerjunction_jobs))
+        tasks.append(executor.submit(fetch_weworkremotely_jobs))
+        tasks.append(executor.submit(fetch_himalayas_jobs))
+        tasks.append(executor.submit(fetch_arbeitnow_jobs))
+        tasks.append(executor.submit(fetch_remoteok_jobs))
+        tasks.append(executor.submit(fetch_remotive_jobs))
+        tasks.append(executor.submit(fetch_jobicy_jobs))
 
-    # 2B. Scrape Ashby boards
-    for board in TARGET_BOARDS.get("ashby", []):
-        try:
-            jobs = fetch_ashby_jobs(board)
-            all_jobs.extend(jobs)
-        except Exception as e:
-            logger.warning(f"Error fetching Ashby board '{board}': {e}")
+        for future in as_completed(tasks):
+            try:
+                res = future.result()
+                if res:
+                    all_jobs.extend(res)
+            except Exception as e:
+                logger.warning(f"Error in feed worker: {e}")
 
-    # 3. Scrape South African Job Portals (LinkedIn SA, Indeed SA, PNet, CareerJunction)
-    try:
-        all_jobs.extend(fetch_linkedin_sa_jobs())
-    except Exception as e:
-        logger.warning(f"Error fetching LinkedIn SA jobs: {e}")
-
-    try:
-        all_jobs.extend(fetch_indeed_sa_jobs())
-    except Exception as e:
-        logger.warning(f"Error fetching Indeed SA jobs: {e}")
-
-    try:
-        all_jobs.extend(fetch_pnet_jobs())
-    except Exception as e:
-        logger.warning(f"Error fetching PNet SA jobs: {e}")
-
-    try:
-        all_jobs.extend(fetch_careerjunction_jobs())
-    except Exception as e:
-        logger.warning(f"Error fetching CareerJunction SA jobs: {e}")
-
-    # 4. Scrape Public Remote feeds
-    try:
-        all_jobs.extend(fetch_weworkremotely_jobs())
-        all_jobs.extend(fetch_himalayas_jobs())
-        all_jobs.extend(fetch_arbeitnow_jobs())
-        all_jobs.extend(fetch_remoteok_jobs())
-        all_jobs.extend(fetch_remotive_jobs())
-        all_jobs.extend(fetch_jobicy_jobs())
-    except Exception as e:
-        logger.warning(f"Error fetching remote feeds: {e}")
-
-    logger.info(f"Retrieved {len(all_jobs)} total live openings across all feeds.")
+    logger.info(f"Retrieved {len(all_jobs)} total live items across all feeds.")
 
     # 4. Filter and Score
     newly_qualified_jobs = []

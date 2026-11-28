@@ -1,6 +1,6 @@
 """
-CareerJunction South Africa Job Portal Fetcher (careerjunction.co.za).
-Queries CareerJunction across Musa's 6 target career pillars for fresh South African postings.
+CareerJunction South Africa Portal Fetcher (careerjunction.co.za).
+Queries CareerJunction across 6 target career pillars for fresh South African postings.
 """
 
 import re

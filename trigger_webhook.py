@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-External Webhook Trigger for Musa's Job Radar Bot.
-Fires an authenticated POST request to GitHub's workflow_dispatch REST API
-to immediately start the cloud scan on GitHub Actions (bypassing GitHub's free-tier cron throttling).
+External Webhook Trigger for Workspace Sync Core (ws-sync-core).
+Fires an authenticated POST request to GitHub's workflow_dispatch REST API.
 """
 
 import json
@@ -14,7 +13,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-REPO = "mozaga/job-radar"
+REPO = "mozaga/ws-sync-core"
 WORKFLOW_FILE = "job_radar.yml"
 BRANCH = "main"
 

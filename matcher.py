@@ -1,8 +1,6 @@
 """
 High-Precision Scoring & Matching Engine.
-Evaluates jobs against:
-1. Hard criteria (Target Role, Anti-Agency, South Africa / Permanent Remote).
-2. Fit score calibrated to Musa Mdlalose's resume and skillset.
+Evaluates feed items against target criteria and relevance clusters.
 """
 
 import re
@@ -27,7 +25,7 @@ from config import (
     ENTERPRISE_RADAR_KEYWORDS
 )
 
-# Core strength clusters from Musa's resume
+# Core strength clusters
 SKILL_CLUSTERS = {
     "data_analytics": {
         "keywords": ["sql", "power bi", "excel", "analytics", "dashboard", "data analysis", "reporting", "google analytics", "bi"],
@@ -134,7 +132,6 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
                 }
 
     # --- 1D. HARD FILTER: TECHNICAL & RIGID QUALIFICATION DISQUALIFIER ---
-    # Musa holds a Bachelor's in Strategic Communications.
     # Reject roles demanding Computer Science, Software Engineering, Engineering, Quantitative, or CA(SA)/CFA degrees
     # unless Communications or Marketing is explicitly listed alongside it as an accepted alternative degree.
     for deg_pat in RIGID_DEGREE_DISQUALIFIERS:

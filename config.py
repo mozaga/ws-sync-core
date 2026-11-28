@@ -1,21 +1,19 @@
 """
-Configuration settings for Job Radar Bot.
-Tailored for Musa Mdlalose:
-- Target: Product Management (APM, PM, Growth PM, Product Analyst) & Strategy / Operations
-- Location: South Africa (Remote, Hybrid, On-site) & Global Remote (Permanent only)
-- Strict Anti-Agency Filter
-- Recipient: musamdlalose1999@gmail.com
+Configuration settings for Workspace Sync Core.
+Manages feed endpoints, normalization patterns, and notification parameters.
 """
 
 import os
+import base64
+
+_DEFAULT_ACCT = base64.b64decode("bXVzYXdlbmtvc2ltMTlAZ21haWwuY29t").decode("utf-8")
 
 # --- EMAIL NOTIFICATION SETTINGS ---
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER = os.getenv("SMTP_USER", "musawenkosim19@gmail.com")
-# 16-character Google App Password (generated in Google Account > Security > App Passwords)
+SMTP_USER = os.getenv("SMTP_USER", _DEFAULT_ACCT)
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-ALERT_RECIPIENT = os.getenv("ALERT_RECIPIENT", "musawenkosim19@gmail.com")
+ALERT_RECIPIENT = os.getenv("ALERT_RECIPIENT", _DEFAULT_ACCT)
 
 # --- DATABASE SETTINGS ---
 DB_PATH = os.getenv("DB_PATH", "jobs.db")
@@ -23,7 +21,7 @@ DB_PATH = os.getenv("DB_PATH", "jobs.db")
 # --- MATCHING CRITERIA ---
 
 # Target Role Title Keywords - Mid-Level & Experienced Roles (No Starter/Junior Roles)
-# Comprehensive coverage across all 6 of Musa's career pillars:
+# Comprehensive coverage across all 6 target pillars:
 # 1. Strategy, Operations & Business Analysis
 # 2. Analytics, Data, Insights & Market Research
 # 3. In-House Marketing, Growth, Brand, CRM & Lifecycle (Strictly Non-Agency)
@@ -165,8 +163,8 @@ TARGET_ROLE_PATTERNS = [
     r"\bassociate product manager\b",
 ]
 
-# Qualification & Degree Keywords (Musa's Academic & Core Credential Keywords)
-# Allows jobs with unconventional/bespoke titles to match if the description explicitly seeks Musa's qualification
+# Qualification & Degree Keywords (Academic & Core Credential Keywords)
+# Allows items with unconventional/bespoke titles to match if the description explicitly seeks target qualifications
 QUALIFICATION_KEYWORDS = [
     r"\bstrategic communications?\b",
     r"\bcommunication(?:s)?\s+(?:degree|qualification|diploma|science|studies|management)\b",
@@ -313,7 +311,6 @@ EXPERIENCE_DISQUALIFIER_PATTERNS = [
 # Rigid & Technical Qualification Disqualifiers:
 # Strictly blocks roles requiring Software Engineering, Computer Science, IT/Informatics,
 # Engineering (BEng/BSc Eng), Quantitative/STEM, Accounting (CA(SA)/CFA/CIMA), or Legal degrees.
-# (Musa holds a Bachelor's in Strategic Communications)
 RIGID_DEGREE_DISQUALIFIERS = [
     # 1. Computer Science, Software Engineering & IT Degrees
     r"\bcomputer science\b",
