@@ -9,6 +9,7 @@ from datetime import datetime
 from config import (
     TARGET_ROLE_PATTERNS,
     QUALIFICATION_KEYWORDS,
+    QUALIFICATION_TITLE_ANCHORS,
     PROFESSIONAL_ROLE_NOUNS,
     DISQUALIFIED_ROLE_PATTERNS,
     EXPERIENCE_DISQUALIFIER_PATTERNS,
@@ -79,29 +80,19 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         if re.search(pat, title_lower):
             return {"is_match": False, "disqualify_reason": f"Role is disqualified by seniority/starter level ({title})"}
 
-    # --- 1A. ROLE TITLE OR QUALIFICATION / SKILL-STACK MATCH ---
+    # --- 1A. ROLE TITLE OR STRICT QUALIFICATION KEYWORD MATCH ---
     matches_target_role = any(re.search(pat, title_lower) for pat in TARGET_ROLE_PATTERNS)
     matched_by_qualification = False
 
     if not matches_target_role:
         has_prof_noun = any(re.search(pat, title_lower) for pat in PROFESSIONAL_ROLE_NOUNS)
-        if has_prof_noun:
-            # Check A: Explicit degree/qualification keyword match in description or title
+        has_domain_anchor = any(re.search(pat, title_lower) for pat in QUALIFICATION_TITLE_ANCHORS)
+        if has_prof_noun and has_domain_anchor:
+            # Only rescue non-standard titles if the title is still in our functional domain
+            # AND the job explicitly asks for a Communications, Marketing, Media, Brand, or PR qualification
             if any(re.search(q_pat, combined_text) for q_pat in QUALIFICATION_KEYWORDS):
                 matches_target_role = True
                 matched_by_qualification = True
-            else:
-                # Check B: Strong multi-cluster skill match (at least 2 skill clusters & 3+ resume keywords)
-                clusters_hit = 0
-                total_kw_hits = 0
-                for c_data in SKILL_CLUSTERS.values():
-                    hits = [kw for kw in c_data["keywords"] if re.search(r"\b" + re.escape(kw) + r"\b", desc_lower)]
-                    if hits:
-                        clusters_hit += 1
-                        total_kw_hits += len(hits)
-                if clusters_hit >= 2 and total_kw_hits >= 3:
-                    matches_target_role = True
-                    matched_by_qualification = True
 
     if not matches_target_role:
         return {"is_match": False, "disqualify_reason": "Title and description do not match target roles or qualifications"}
@@ -218,13 +209,18 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
 
     location_type = "SA_LOCAL" if is_sa_local else "GLOBAL_PERMANENT"
 
-    # If it is global remote (or US/UK/EU hiring into SA), verify it is NOT a contract/freelance role
-    is_contract_title = bool(re.search(r"\b(?:contract|contractor|freelance|temp|temporary|part-time|ftc)\b", title_lower))
+    # Verify it is NOT a contract/freelance/fixed-term role
+    # If the title itself explicitly declares a contract/FTC/fixed-term role, always disqualify it
+    is_contract_title = bool(
+        re.search(r"\b(?:contract|contractor|freelance|temp|temporary|part-time|ftc|fixed\s*term)\b", title_lower)
+    )
+    if is_contract_title:
+        return {"is_match": False, "disqualify_reason": "Disqualified: Contract / Fixed-Term role declared in title"}
+
     is_contract_desc = any(kw in combined_text for kw in CONTRACT_DISQUALIFIERS)
-    is_contract = is_contract_title or is_contract_desc
     is_explicit_permanent = any(kw in combined_text for kw in PERMANENT_INDICATORS)
 
-    if is_contract and not is_explicit_permanent:
+    if is_contract_desc and not is_explicit_permanent:
         return {"is_match": False, "disqualify_reason": "Disqualified: Contract / Freelance / Temporary role detected"}
 
     # --- 4. RESUME SCORING (0 to 100) ---

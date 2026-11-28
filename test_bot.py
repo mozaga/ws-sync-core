@@ -330,6 +330,33 @@ def run_tests():
             "description": "On-site role at our Cape Town office analyzing business processes.",
             "expect_match": False,
             "disqualify_keyword": "outside gauteng"
+        },
+        {
+            "name": "Disqualification Case 16: Out-of-Orbit Role (Fund Manager / Finance)",
+            "title": "Fund Manager",
+            "company": "Discovery Limited",
+            "location": "Sandton, Johannesburg, South Africa",
+            "description": "Manage multi-asset institutional funds. Requires degree in Commerce, Excel, reporting, and stakeholder management.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 17: Out-of-Orbit Role (Regulatory Affairs Associate - Pharma/Contract)",
+            "title": "Regulatory Affairs Associate (Fixed Term Contract)",
+            "company": "Novartis",
+            "location": "Midrand, Gauteng, South Africa",
+            "description": "Full-time 12-month fixed term contract. Prepare SAHPRA dossiers. Requires BPharm or Life Sciences degree.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 18: Out-of-Orbit Role (Planning and Procurement Officer)",
+            "title": "Planning and Procurement Officer",
+            "company": "The Beverage Company",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "Manage supplier contracts, purchasing, Excel reporting, and stakeholder KPIs.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
         }
     ]
 
