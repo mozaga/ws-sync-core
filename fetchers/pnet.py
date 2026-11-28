@@ -14,13 +14,25 @@ logger = logging.getLogger(__name__)
 
 PNET_SEARCH_SLUGS = [
     "business-analyst",
+    "process-analyst",
     "operations-manager",
+    "business-operations",
     "marketing-manager",
-    "communications-manager",
-    "customer-experience",
-    "product-manager",
-    "data-analyst",
+    "digital-marketing",
     "brand-manager",
+    "crm-manager",
+    "communications-manager",
+    "corporate-communications",
+    "content-manager",
+    "social-media-manager",
+    "customer-experience",
+    "customer-success-manager",
+    "product-manager",
+    "product-owner",
+    "project-manager",
+    "data-analyst",
+    "business-intelligence-analyst",
+    "market-research",
 ]
 
 
@@ -68,9 +80,11 @@ def fetch_pnet_jobs() -> list:
 
     for idx, slug in enumerate(PNET_SEARCH_SLUGS):
         if idx > 0:
-            time.sleep(1.0)
+            time.sleep(0.8)
 
-        url = f"https://www.pnet.co.za/jobs/{slug}?ag=age_1&sort=date"
+        # Restrict PNet directly to Gauteng (/in-gauteng) and ag=age_3 (1-3 days window) so
+        # Gauteng postings and "1 day ago" (24-47h) jobs are never crowded out by Cape Town/Durban results!
+        url = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?ag=age_3&sort=date"
         raw_html = make_request(url, timeout=12)
         if not raw_html:
             continue

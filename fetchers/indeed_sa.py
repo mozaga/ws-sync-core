@@ -35,14 +35,18 @@ INDEED_ZA_HEADERS = {
 }
 
 INDEED_SA_QUERIES = [
-    'Business Analyst OR Operations Analyst OR Commercial Analyst OR Process Analyst',
-    'Strategy OR "Business Operations" OR "Operations Manager" OR "Operations Specialist"',
-    '"Marketing Manager" OR "Brand Manager" OR "Growth Marketing" OR "Digital Marketing"',
-    '"Communications Manager" OR "Corporate Communications" OR "Content Strategist" OR "Campaign Manager"',
-    '"Customer Experience" OR "Customer Success Manager" OR "Customer Insights" OR "CRM Manager"',
-    '"Product Manager" OR "Product Owner" OR "Project Manager" OR "Program Manager"',
-    '"Data Analyst" OR "BI Analyst" OR "Digital Analytics" OR "Market Research"',
-    '"Strategic Communications" OR "Marketing Degree" OR "Customer Journey" OR "Google Analytics"',
+    'Business Analyst OR "Process Analyst" OR "Commercial Analyst" OR "Business Process"',
+    '"Operations Manager" OR "Operations Specialist" OR "Business Operations" OR "Strategy Analyst"',
+    '"Marketing Manager" OR "Brand Manager" OR "Marketing Specialist" OR "Marketing Coordinator"',
+    '"Digital Marketing" OR "Performance Marketing" OR "Growth Marketing" OR "Paid Media"',
+    '"CRM Manager" OR "Campaign Manager" OR "Lifecycle Marketing" OR "Loyalty Manager"',
+    '"Communications Manager" OR "Communications Specialist" OR "Corporate Communications" OR "Public Relations"',
+    '"Content Strategist" OR "Content Manager" OR "Social Media Manager" OR "Community Manager"',
+    '"Customer Experience" OR "Customer Success Manager" OR "Customer Journey" OR "Client Success"',
+    '"Product Manager" OR "Product Owner" OR "Product Analyst" OR "Product Specialist"',
+    '"Project Manager" OR "Program Manager" OR "Programme Manager" OR "Service Delivery Manager"',
+    '"Data Analyst" OR "BI Analyst" OR "Business Intelligence" OR "Customer Insights" OR "Market Research"',
+    '"Strategic Communications" OR "Marketing Degree" OR "Customer Service Manager" OR "Change Management"',
 ]
 
 GRAPHQL_TEMPLATE = """

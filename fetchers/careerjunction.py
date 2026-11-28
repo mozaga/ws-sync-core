@@ -16,13 +16,24 @@ logger = logging.getLogger(__name__)
 
 CJ_SEARCH_QUERIES = [
     "Business Analyst",
+    "Process Analyst",
     "Operations Manager",
+    "Business Operations",
     "Marketing Manager",
-    "Communications Manager",
-    "Customer Experience",
-    "Product Manager",
-    "Data Analyst",
+    "Digital Marketing",
     "Brand Manager",
+    "CRM Manager",
+    "Communications Manager",
+    "Corporate Communications",
+    "Content Manager",
+    "Customer Experience",
+    "Customer Success Manager",
+    "Product Manager",
+    "Product Owner",
+    "Project Manager",
+    "Data Analyst",
+    "Business Intelligence",
+    "Market Research",
     "Strategic Communications",
 ]
 
