@@ -262,7 +262,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     elif any(k in title_lower for k in ["communication", "brand", "public relations", "pr ", "content", "social media", "community"]):
         score += 15
         talking_points.append("Directly aligns with your Bachelor's degree in Strategic Communications and brand narrative experience.")
-    elif any(k in title_lower for k in ["customer journey", "customer experience", "cx", "customer success", "client success", "client engagement", "client solutions", "conversion"]):
+    elif any(k in title_lower for k in ["customer journey", "customer experience", "client experience", "cx", "customer success", "client success", "client engagement", "client solutions", "conversion", "value proposition", "service delivery", "implementation", "onboarding", "project", "program", "pmo"]):
         score += 15
         talking_points.append("Directly leverages your customer journey mapping, client success, and funnel conversion optimization expertise.")
     elif any(k in title_lower for k in ["data analyst", "bi analyst", "business intelligence", "analytics", "insights", "reporting", "research"]):
