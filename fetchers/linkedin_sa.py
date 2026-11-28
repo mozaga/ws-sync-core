@@ -149,7 +149,7 @@ def fetch_linkedin_sa_jobs() -> list:
     for tpr_window, queries in search_passes:
         for query in queries:
             if req_count > 0:
-                time.sleep(2.1)
+                time.sleep(2.4)
             req_count += 1
 
             encoded_q = urllib.parse.quote(query)
@@ -159,7 +159,7 @@ def fetch_linkedin_sa_jobs() -> list:
             )
             raw_html = make_request(url, timeout=10)
             if not raw_html:
-                time.sleep(3.2)
+                time.sleep(4.5)
                 raw_html = make_request(url, timeout=10)
             if not raw_html:
                 continue

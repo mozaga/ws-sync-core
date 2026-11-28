@@ -80,13 +80,18 @@ def fetch_pnet_jobs() -> list:
 
     for idx, slug in enumerate(PNET_SEARCH_SLUGS):
         if idx > 0:
-            time.sleep(0.8)
+            time.sleep(0.5)
 
         # Restrict PNet directly to Gauteng (/in-gauteng) and ag=age_3 (1-3 days window) so
         # Gauteng postings and "1 day ago" (24-47h) jobs are never crowded out by Cape Town/Durban results!
         url = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?ag=age_3&sort=date"
-        raw_html = make_request(url, timeout=12)
+        raw_html = make_request(url, timeout=5)
         if not raw_html:
+            # If PNet's Akamai firewall blocks Azure/GitHub datacenter IPs on the first 2 slugs,
+            # fail fast instead of burning 8 minutes waiting on 20 timeouts.
+            if idx == 1 and not discovered_jobs:
+                logger.info("PNet SA: Unreachable from current cloud runner IP (fail-fast after 2 attempts).")
+                break
             continue
 
         articles = re.findall(r'<article[^>]*data-at="job-item"[^>]*>(.*?)</article>', raw_html, re.DOTALL)
