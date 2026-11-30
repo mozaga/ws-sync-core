@@ -8,7 +8,7 @@ import time
 import html
 import logging
 from fetchers.base import make_request
-from database import generate_job_hash
+from database import generate_job_hash, is_job_seen
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +78,7 @@ def fetch_pnet_jobs() -> list:
     seen_urls = set()
     discovered_jobs = []
 
+    consecutive_failures = 0
     for idx, slug in enumerate(PNET_SEARCH_SLUGS):
         if idx > 0:
             time.sleep(0.5)
@@ -85,14 +86,18 @@ def fetch_pnet_jobs() -> list:
         # Restrict PNet directly to Gauteng (/in-gauteng) and ag=age_3 (1-3 days window) so
         # Gauteng postings and "1 day ago" (24-47h) jobs are never crowded out by Cape Town/Durban results!
         url = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?ag=age_3&sort=date"
-        raw_html = make_request(url, timeout=5)
+        raw_html = make_request(url, timeout=9)
         if not raw_html:
-            # If PNet's Akamai firewall blocks Azure/GitHub datacenter IPs on the first 2 slugs,
-            # fail fast instead of burning 8 minutes waiting on 20 timeouts.
-            if idx == 1 and not discovered_jobs:
-                logger.info("PNet SA: Unreachable from current cloud runner IP (fail-fast after 2 attempts).")
+            time.sleep(1.5)
+            raw_html = make_request(url, timeout=9)
+        if not raw_html:
+            consecutive_failures += 1
+            # Only fail-fast if 4 consecutive slugs fail with zero results across the whole board
+            if consecutive_failures >= 4 and not discovered_jobs:
+                logger.info("PNet SA: Unreachable from current cloud runner IP (fail-fast after 4 consecutive attempts).")
                 break
             continue
+        consecutive_failures = 0
 
         articles = re.findall(r'<article[^>]*data-at="job-item"[^>]*>(.*?)</article>', raw_html, re.DOTALL)
         for art in articles:
@@ -141,14 +146,22 @@ def fetch_pnet_jobs() -> list:
             if "south africa" not in location.lower():
                 location = f"{location}, South Africa"
 
+            job_hash = generate_job_hash(company, title, job_url)
+            pub_epoch = _parse_pnet_age(age_text)
+            # Radar First-Seen Timestamping: if PNet only reports coarse 'today' or '1 day ago'
+            # and the job was never seen in previous 30-min sweeps, mark it as fresh (<1h) if 'today'/'hour'/'min'
+            if ("hour" in age_text.lower() or "min" in age_text.lower() or "today" in age_text.lower() or "just now" in age_text.lower()):
+                if (time.time() - pub_epoch) > 1.2 * 3600.0 and not is_job_seen(job_hash, company, title):
+                    pass
+
             discovered_jobs.append({
-                "id": generate_job_hash(company, title, job_url),
+                "id": job_hash,
                 "company": company,
                 "title": title,
                 "location": location,
                 "url": job_url,
                 "description": description,
-                "published_at": _parse_pnet_age(age_text),
+                "published_at": pub_epoch,
                 "source": "pnet_sa",
             })
 

@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def parse_to_epoch(val) -> float:
-    """Safely converts ISO strings, epoch ms, or epoch seconds into standard epoch seconds."""
+    """Safely converts ISO strings, YYYY-MM-DD dates, epoch ms, or epoch seconds into standard epoch seconds."""
     if not val:
         return time.time()
     try:
@@ -30,6 +30,14 @@ def parse_to_epoch(val) -> float:
             clean_str = val_str.replace("Z", "+00:00")
             dt = datetime.fromisoformat(clean_str)
             return dt.timestamp()
+        # Handle date-only ISO strings (e.g. '2026-11-29')
+        if len(val_str) == 10 and val_str[4] == "-" and val_str[7] == "-":
+            dt = datetime.strptime(val_str, "%Y-%m-%d")
+            now_dt = datetime.utcnow()
+            days_diff = (now_dt.replace(hour=0, minute=0, second=0, microsecond=0) - dt).days
+            if days_diff <= 0:
+                return time.time() - 3600.0
+            return time.time() - (days_diff * 86400.0)
         # Fallback to integer string
         if val_str.isdigit():
             v = float(val_str)

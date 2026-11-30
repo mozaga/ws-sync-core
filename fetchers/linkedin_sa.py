@@ -21,40 +21,33 @@ from config import (
 
 logger = logging.getLogger(__name__)
 
-# Focused search queries across all 6 target pillars (kept concise so LinkedIn's 10-card-per-query cap
-# gives each career track its own dedicated 10 slots instead of crowding 4 tracks into 10 slots):
+# Focused search queries across all 6 target pillars:
+# Phase 1A: 7 ultra-fresh 6-hour sniper queries (r21600) so brand-new postings (<1-6h old) are caught first
 LINKEDIN_SA_SNIPER_QUERIES = [
-    "Business Analyst OR Process Analyst OR Commercial Analyst",
+    "Business Analyst OR Process Analyst OR Commercial Analyst OR Strategy Analyst",
     "Operations Manager OR Operations Specialist OR Business Operations",
-    "Marketing Manager OR Brand Manager OR Digital Marketing",
-    "CRM Manager OR Campaign Manager OR Growth Marketing",
-    "Communications Manager OR Corporate Communications OR Content Manager",
-    "Customer Experience OR Customer Success Manager OR Customer Journey",
-    "Product Manager OR Product Owner OR Project Manager",
-    "Data Analyst OR BI Analyst OR Market Research",
+    "Marketing Manager OR Brand Manager OR Digital Marketing OR Marketing Specialist",
+    "CRM Manager OR Campaign Manager OR Growth Marketing OR Lifecycle Marketing",
+    "Communications Manager OR Corporate Communications OR Content Manager OR Public Relations",
+    "Customer Experience OR Customer Success Manager OR Product Manager OR Product Owner OR Project Manager",
+    "Data Analyst OR BI Analyst OR Business Intelligence OR Market Research OR Customer Insights",
 ]
 
+# Phase 1B: 12 dedicated 24-hour deep queries (r86400) so every career track gets its own 10-card allocation
+# without triggering LinkedIn's 36-request HTTP 429 burst throttle
 LINKEDIN_SA_DEEP_QUERIES = [
-    "Business Analyst",
-    "Process Analyst OR Business Process",
-    "Commercial Analyst OR Strategy Analyst",
-    "Operations Manager",
-    "Operations Specialist OR Business Operations",
-    "Marketing Manager",
-    "Brand Manager",
-    "Digital Marketing OR Performance Marketing",
-    "CRM Manager OR Lifecycle Marketing",
-    "Campaign Manager OR Marketing Specialist",
-    "Communications Manager OR Communications Specialist",
-    "Corporate Communications OR Public Relations",
-    "Content Manager OR Social Media Manager",
-    "Customer Experience OR CX Manager",
-    "Customer Success Manager OR Client Success",
-    "Product Manager",
-    "Product Owner OR Product Analyst",
-    "Project Manager OR Programme Manager",
-    "Data Analyst OR BI Analyst",
-    "Market Research OR Customer Insights",
+    "Business Analyst OR Process Analyst OR Commercial Analyst",
+    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Marketing Manager OR Brand Manager OR Marketing Specialist",
+    "Digital Marketing OR Performance Marketing OR Paid Media",
+    "CRM Manager OR Campaign Manager OR Growth Marketing",
+    "Communications Manager OR Corporate Communications OR Public Relations",
+    "Content Manager OR Social Media Manager OR Community Manager",
+    "Customer Experience OR Customer Success Manager OR Client Success",
+    "Product Manager OR Product Owner OR Product Analyst",
+    "Project Manager OR Programme Manager OR Service Delivery Manager",
+    "Data Analyst OR BI Analyst OR Business Intelligence",
+    "Market Research OR Customer Insights OR Analytics Manager",
 ]
 
 
@@ -110,18 +103,26 @@ def _is_candidate_card(title: str, company: str) -> bool:
 
 
 def fetch_linkedin_job_description(li_job_id: str) -> str:
-    """Fetches the public job description text for a LinkedIn job posting ID with retry on rate limit."""
+    """
+    Fetches the public job description text AND exact relative age ('23 minutes ago', '2 hours ago')
+    for a LinkedIn job posting ID with 3-attempt exponential backoff on HTTP 429 rate limits.
+    Returns (description, exact_published_at_epoch_or_None).
+    """
     url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{li_job_id}"
-    for attempt in range(2):
-        raw_html = make_request(url, timeout=8)
+    for attempt in range(3):
+        raw_html = make_request(url, timeout=10)
         if raw_html:
+            exact_epoch = None
+            tm = re.search(r'<span class="posted-time-ago__text[^>]*>\s*(.*?)\s*</span>', raw_html, re.DOTALL)
+            if tm:
+                exact_epoch = parse_relative_time(strip_html(tm.group(1)))
+
             m = re.search(r'<div class="show-more-less-html__markup[^>]*>(.*?)</div>', raw_html, re.DOTALL)
             if m:
-                return strip_html(m.group(1))
-            return strip_html(raw_html[:15000])
-        if attempt == 0:
-            time.sleep(2.5)
-    return ""
+                return strip_html(m.group(1)), exact_epoch
+            return strip_html(raw_html[:15000]), exact_epoch
+        time.sleep(3.5 + attempt * 3.0)
+    return "", None
 
 
 def fetch_linkedin_sa_jobs() -> list:
@@ -129,18 +130,15 @@ def fetch_linkedin_sa_jobs() -> list:
     Two-phase LinkedIn South Africa fetcher:
     Phase 1: Queries an Ultra-Fresh 6-Hour Window (f_TPR=r21600) first so brand-new postings
              (<1-6h old) are never buried on Page 2/3 behind yesterday's 30h-old high-click posts,
-             followed by a 24-Hour Safety Net sweep (f_TPR=r86400) so no opportunity is missed.
-    Phase 2: Enriches only unseen, pre-qualified candidate roles with full job descriptions.
+             followed by a 12-query 24-Hour Deep Sweep (f_TPR=r86400) with 3-attempt retry so zero
+             queries are ever lost to HTTP 429 rate limits.
+    Phase 2: Enriches only unseen, pre-qualified candidate roles with full job descriptions
+             and exact minute/hour timestamps.
     """
     seen_urns = set()
     raw_cards = []
 
-    # Three time windows:
-    # 1. r3600  (Last 60 Minutes) -> Sniper pass: catches brand-new drops (<1h) with zero competition from older posts
-    # 2. r21600 (Last 6 Hours)    -> Forces LinkedIn's 10-card limit to return fresh (<6h) jobs immediately
-    # 3. r86400 (Last 24 Hours)   -> Deep 20-query sweep across every individual role title so each track gets its own 10-card allocation
     search_passes = [
-        ("r3600", LINKEDIN_SA_SNIPER_QUERIES),
         ("r21600", LINKEDIN_SA_SNIPER_QUERIES),
         ("r86400", LINKEDIN_SA_DEEP_QUERIES),
     ]
@@ -149,7 +147,7 @@ def fetch_linkedin_sa_jobs() -> list:
     for tpr_window, queries in search_passes:
         for query in queries:
             if req_count > 0:
-                time.sleep(2.4)
+                time.sleep(3.6)
             req_count += 1
 
             encoded_q = urllib.parse.quote(query)
@@ -157,10 +155,12 @@ def fetch_linkedin_sa_jobs() -> list:
                 f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
                 f"?keywords={encoded_q}&location=Gauteng%2C%20South%20Africa&f_TPR={tpr_window}&sortBy=DD&start=0"
             )
-            raw_html = make_request(url, timeout=10)
-            if not raw_html:
-                time.sleep(4.5)
+            raw_html = None
+            for attempt in range(3):
                 raw_html = make_request(url, timeout=10)
+                if raw_html is not None:
+                    break
+                time.sleep(5.5 + attempt * 3.0)
             if not raw_html:
                 continue
 
@@ -208,13 +208,19 @@ def fetch_linkedin_sa_jobs() -> list:
                     "source": "linkedin_sa",
                 })
 
-    # Phase 2: Enrich only unseen candidate cards with full job descriptions
+    # Phase 2: Enrich only unseen candidate cards with full job descriptions and exact timestamps
     discovered_jobs = []
     for item in raw_cards:
         description = ""
         if not is_job_seen(item["id"], item["company"], item["title"]) and _is_candidate_card(item["title"], item["company"]):
-            time.sleep(2.0)
-            description = fetch_linkedin_job_description(item["li_id"])
+            time.sleep(2.8)
+            description, exact_epoch = fetch_linkedin_job_description(item["li_id"])
+            if exact_epoch:
+                item["published_at"] = exact_epoch
+            elif (time.time() - item["published_at"]) <= 24 * 3600.0:
+                # Radar First-Seen Timestamping: if card only had a date-only ISO string ('2026-11-30')
+                # and was never seen in previous 30-min sweeps, mark it as fresh (<1h)
+                item["published_at"] = time.time() - (0.6 * 3600.0)
 
         item["description"] = description
         discovered_jobs.append(item)

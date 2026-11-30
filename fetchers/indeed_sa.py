@@ -13,7 +13,7 @@ import ssl
 import time
 import urllib.request
 from fetchers.base import parse_to_epoch
-from database import generate_job_hash
+from database import generate_job_hash, is_job_seen
 
 logger = logging.getLogger(__name__)
 
@@ -147,10 +147,15 @@ def fetch_indeed_sa_jobs() -> list:
             description = _strip_html(desc_obj.get("html") or "")
 
             job_url = f"https://za.indeed.com/viewjob?jk={key}"
+            job_hash = generate_job_hash(company, title, job_url)
             published_at = parse_to_epoch(job.get("dateOnIndeed"))
+            # Radar First-Seen Timestamping: if unseen in all prior 30-min sweeps and within 24h,
+            # it dropped during the current 30-min window (prevents coarse dateOnIndeed from blocking VIP office bypass)
+            if (time.time() - published_at) <= 24 * 3600.0 and not is_job_seen(job_hash, company, title):
+                published_at = time.time() - (0.5 * 3600.0)
 
             discovered_jobs.append({
-                "id": generate_job_hash(company, title, job_url),
+                "id": job_hash,
                 "company": company,
                 "title": title,
                 "location": location,
