@@ -19,6 +19,7 @@ from fetchers.linkedin_sa import fetch_linkedin_sa_jobs
 from fetchers.indeed_sa import fetch_indeed_sa_jobs
 from fetchers.pnet import fetch_pnet_jobs
 from fetchers.careerjunction import fetch_careerjunction_jobs
+from fetchers.myjobmag_sa import fetch_myjobmag_sa_jobs
 from fetchers.remote_feeds import (
     fetch_arbeitnow_jobs,
     fetch_remoteok_jobs,
@@ -75,6 +76,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         tasks.append(executor.submit(fetch_indeed_sa_jobs))
         tasks.append(executor.submit(fetch_pnet_jobs))
         tasks.append(executor.submit(fetch_careerjunction_jobs))
+        tasks.append(executor.submit(fetch_myjobmag_sa_jobs))
         tasks.append(executor.submit(fetch_weworkremotely_jobs))
         tasks.append(executor.submit(fetch_himalayas_jobs))
         tasks.append(executor.submit(fetch_arbeitnow_jobs))
@@ -197,6 +199,65 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         return 0
 
 
+def _sync_seen_db_to_git():
+    """
+    When running inside GitHub Actions (GITHUB_ACTIONS=true), merges any new seen_jobs rows
+    that a concurrent scheduled/webhook run may have pushed to origin/main while this sweep ran,
+    commits jobs.db, and pushes cleanly so Step 5 ('Persist Seen Jobs Database') never fails
+    with a non-fast-forward or unstaged-changes rebase error.
+    """
+    import os
+    import shutil
+    import sqlite3
+    import subprocess
+    from config import DB_PATH
+
+    if os.getenv("GITHUB_ACTIONS") != "true":
+        return
+
+    try:
+        subprocess.run(["git", "config", "--local", "user.email", "github-actions[bot]@users.noreply.github.com"], check=False)
+        subprocess.run(["git", "config", "--local", "user.name", "github-actions[bot]"], check=False)
+
+        for _ in range(3):
+            shutil.copyfile(DB_PATH, "/tmp/local_jobs_backup.db")
+            subprocess.run(["git", "fetch", "origin", "main"], check=False)
+            subprocess.run(["git", "reset", "--hard", "origin/main"], check=False)
+
+            # Merge all rows from our sweep's local_jobs_backup.db into the latest origin/main jobs.db
+            conn = sqlite3.connect(DB_PATH)
+            cur = conn.cursor()
+            cur.execute("ATTACH DATABASE '/tmp/local_jobs_backup.db' AS local_sweep")
+            cur.execute("""
+                INSERT OR IGNORE INTO seen_jobs (id, company, title, location, url, source, match_score, reason, notified, discovered_at)
+                SELECT id, company, title, location, url, source, match_score, reason, notified, discovered_at
+                FROM local_sweep.seen_jobs
+            """)
+            cur.execute("""
+                UPDATE seen_jobs
+                SET notified = 1
+                WHERE id IN (SELECT id FROM local_sweep.seen_jobs WHERE notified = 1)
+            """)
+            conn.commit()
+            cur.execute("DETACH DATABASE local_sweep")
+            conn.close()
+
+            subprocess.run(["git", "add", DB_PATH], check=False)
+            diff = subprocess.run(["git", "diff-index", "--quiet", "HEAD", "--"])
+            if diff.returncode == 0:
+                logger.info("Git DB Sync: jobs.db already up to date with origin/main.")
+                return
+
+            subprocess.run(["git", "commit", "-m", "Update seen jobs database [skip ci]"], check=False)
+            push_res = subprocess.run(["git", "push", "origin", "HEAD:main"])
+            if push_res.returncode == 0:
+                logger.info("Git DB Sync: Cleanly merged and pushed jobs.db to origin/main.")
+                return
+            time.sleep(2.0)
+    except Exception as e:
+        logger.warning(f"Git DB Sync warning: {e}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Musa's Job Radar Bot")
     parser.add_argument("--once", action="store_true", help="Run a single scan and exit")
@@ -218,6 +279,8 @@ def main():
 
     if args.once:
         run_single_scan(dry_run=args.dry_run, force_send=args.force_send)
+        if not args.dry_run:
+            _sync_seen_db_to_git()
     else:
         logger.info(f"Bot started in newsletter daemon mode. Polling every {args.interval} minutes.")
         while True:
