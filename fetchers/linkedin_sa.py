@@ -50,6 +50,15 @@ LINKEDIN_SA_DEEP_QUERIES = [
     "Market Research OR Customer Insights OR Analytics Manager",
 ]
 
+# Phase 1C: 4 dedicated 100% Remote South Africa queries (location=South Africa + f_WT=2 Remote filter)
+# Captures true Remote-anywhere-in-SA roles that do not carry a Gauteng city tag
+LINKEDIN_SA_REMOTE_QUERIES = [
+    "Marketing Manager OR Brand Manager OR Digital Marketing OR Product Marketing OR Growth Marketing",
+    "CRM Manager OR Campaign Manager OR Communications Manager OR Content Manager OR Social Media Manager",
+    "Business Analyst OR Process Analyst OR Operations Manager OR Business Operations OR Strategy Analyst",
+    "Customer Experience OR Customer Success Manager OR Product Manager OR Product Owner OR Data Analyst OR BI Analyst",
+]
+
 
 def strip_html(html_text: str) -> str:
     if not html_text:
@@ -139,12 +148,15 @@ def fetch_linkedin_sa_jobs() -> list:
     raw_cards = []
 
     search_passes = [
-        ("r21600", LINKEDIN_SA_SNIPER_QUERIES),
-        ("r86400", LINKEDIN_SA_DEEP_QUERIES),
+        ("r21600", "Gauteng, South Africa", "", LINKEDIN_SA_SNIPER_QUERIES),
+        ("r86400", "Gauteng, South Africa", "", LINKEDIN_SA_DEEP_QUERIES),
+        ("r86400", "South Africa", "&f_WT=2", LINKEDIN_SA_REMOTE_QUERIES),
     ]
 
     req_count = 0
-    for tpr_window, queries in search_passes:
+    for tpr_window, loc_query, wt_param, queries in search_passes:
+        is_remote_pass = bool(wt_param)
+        encoded_loc = urllib.parse.quote(loc_query)
         for query in queries:
             if req_count > 0:
                 time.sleep(3.6)
@@ -153,7 +165,7 @@ def fetch_linkedin_sa_jobs() -> list:
             encoded_q = urllib.parse.quote(query)
             url = (
                 f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-                f"?keywords={encoded_q}&location=Gauteng%2C%20South%20Africa&f_TPR={tpr_window}&sortBy=DD&start=0"
+                f"?keywords={encoded_q}&location={encoded_loc}{wt_param}&f_TPR={tpr_window}&sortBy=DD&start=0"
             )
             raw_html = None
             for attempt in range(3):
@@ -196,6 +208,12 @@ def fetch_linkedin_sa_jobs() -> list:
 
                 if "south africa" not in location.lower():
                     location = f"{location}, South Africa"
+
+                if is_remote_pass:
+                    if location.strip().lower() == "south africa":
+                        location = "Remote, South Africa"
+                    elif "remote" not in location.lower():
+                        location = f"{location} (Remote)"
 
                 raw_cards.append({
                     "li_id": li_id,
