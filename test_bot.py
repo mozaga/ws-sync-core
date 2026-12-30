@@ -508,7 +508,7 @@ def run_tests():
     print("✅ Weekday office hours blackout verified (Monday daytime is silenced)!")
 
     # Verify Cross-Platform Deduplication (LinkedIn vs PNet / Indeed different URLs & company aliases like TFG / The Foschini Group)
-    from database import generate_job_hash
+    from database import generate_job_hash, are_same_job
     h1 = generate_job_hash("Lesaka Technologies Inc.", "Business Analyst", "https://za.linkedin.com/jobs/view/111")
     h2 = generate_job_hash("Lesaka Technologies (Pty) Ltd", "Business Analyst", "https://www.pnet.co.za/jobs--222")
     assert h1 == h2, f"Expected identical cross-platform hash, got {h1} != {h2}"
@@ -516,7 +516,12 @@ def run_tests():
     h_tfg2 = generate_job_hash("TFG (The Foschini Group)", "Brand Manager - Volpes", "https://za.linkedin.com/2")
     h_tfg3 = generate_job_hash("TFG", "Brand Manager - Volpes", "https://za.indeed.com/3")
     assert h_tfg1 == h_tfg2 == h_tfg3, f"Expected TFG aliases to produce identical hash, got {h_tfg1}, {h_tfg2}, {h_tfg3}"
-    print("✅ Cross-platform deduplication verified (same role & company aliases across LinkedIn/PNet/Indeed share 1 ID)!")
+    # Verify spacing/suffix/alias duplicates (BET SOFTWARE vs BETSoftware, MACH10 vs MACH10 Automotive, FirstRand vs RMB, ref numbers)
+    assert are_same_job("BET SOFTWARE", "Product Manager (BET)", "BETSoftware", "Product Manager (BET)")
+    assert are_same_job("MACH10", "Service Operations Lead (Remote, South Africa)", "MACH10 Automotive", "Service Operations Lead")
+    assert are_same_job("FirstRand", "Marketing Manager", "RMB - Rand Merchant Bank", "Marketing Manager (JHB)")
+    assert are_same_job("PayInc", "Business Analyst - (847)", "PayInc", "Business Analyst")
+    print("✅ Cross-platform & fuzzy within-sweep deduplication verified!")
 
     print("\n" + "=" * 60)
     print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")

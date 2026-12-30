@@ -41,8 +41,11 @@ COMPANY_ALIASES = {
     "tfg": "tfg",
     "first national bank": "fnb",
     "firstrand": "fnb",
+    "rmb": "fnb",
+    "rand merchant": "fnb",
     "pricewaterhousecoopers": "pwc",
     "takealot com": "takealot",
+    "yum brands": "kfc",
 }
 
 
@@ -51,6 +54,8 @@ def normalize_company_and_title(company: str, title: str) -> tuple[str, str]:
     Normalizes company and title across job boards so the same job posted on
     LinkedIn, Indeed, PNet, CareerJunction, or Greenhouse is never sent twice.
     Example: 'TFG (The Foschini Group)' / 'The Foschini Group' / 'TFG' -> 'tfg'
+             'BET SOFTWARE' / 'BETSoftware' -> matched via spaceless comparison
+             'Senior Project Manager - (847)' / 'Senior Project Manager' -> matched
     """
     comp = (company or "").strip().lower()
     comp = re.sub(
@@ -65,22 +70,49 @@ def normalize_company_and_title(company: str, title: str) -> tuple[str, str]:
             break
 
     ttl = (title or "").strip().lower()
+    # Strip board-specific reference codes, location tags, and work-mode suffixes before comparing
+    ttl = re.sub(r"\b(?:ref\s*(?:no)?|job\s*number)\s*[:#-]?\s*[a-z0-9/-]+", " ", ttl)
+    ttl = re.sub(r"\bmmh\d+[-_]\d+\b", " ", ttl)
+    ttl = re.sub(r"\(\s*(?:\d+|jhb|johannesburg|sandton|pretoria|gauteng|south africa|onsite|hybrid|remote(?:[^)]*)?)\s*\)", " ", ttl)
     ttl = re.sub(r"[^a-z0-9]+", " ", ttl).strip()
     return comp, ttl
+
+
+def are_same_job(comp_a: str, title_a: str, comp_b: str, title_b: str, b_notified: bool = False) -> bool:
+    """
+    Returns True if two job postings represent the same underlying role across different
+    boards or slightly different company/title formatting (e.g. 'BET SOFTWARE' vs 'BETSoftware',
+    'MACH10' vs 'MACH10 Automotive').
+    """
+    ca, ta = normalize_company_and_title(comp_a, title_a)
+    cb, tb = normalize_company_and_title(comp_b, title_b)
+    if not ta or not tb or ta != tb:
+        return False
+
+    ca_tight = ca.replace(" ", "")
+    cb_tight = cb.replace(" ", "")
+    comp_match = (
+        (ca == cb)
+        or (ca_tight == cb_tight and bool(ca_tight))
+        or (bool(ca_tight) and bool(cb_tight) and (ca_tight in cb_tight or cb_tight in ca_tight))
+    )
+    specific_notified_title = b_notified and len(ta.split()) >= 4
+    return comp_match or specific_notified_title
 
 
 def generate_job_hash(company: str, title: str, url: str = "") -> str:
     """Generates a cross-platform deduplication ID based on normalized company + title."""
     norm_comp, norm_title = normalize_company_and_title(company, title)
     if norm_comp and norm_title:
-        unique_str = f"{norm_comp}::{norm_title}"
+        unique_str = f"{norm_comp.replace(' ', '')}::{norm_title}"
     else:
         unique_str = f"{company.strip().lower()}::{title.strip().lower()}::{url.strip()}"
     return hashlib.sha256(unique_str.encode("utf-8")).hexdigest()[:16]
 
 
-def is_job_seen(job_id: str, company: str = "", title: str = "") -> bool:
-    conn = get_db_connection()
+def is_job_seen(job_id: str, company: str = "", title: str = "", db_path: str = None) -> bool:
+    conn = sqlite3.connect(db_path) if db_path else get_db_connection()
+    conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     cursor.execute("SELECT 1 FROM seen_jobs WHERE id = ?", (job_id,))
     if cursor.fetchone() is not None:
@@ -89,17 +121,32 @@ def is_job_seen(job_id: str, company: str = "", title: str = "") -> bool:
 
     # Secondary cross-board check against all previously seen/notified rows
     if company and title:
-        norm_c, norm_t = normalize_company_and_title(company, title)
         cursor.execute("SELECT company, title, notified FROM seen_jobs")
         for row in cursor.fetchall():
-            rc, rt = normalize_company_and_title(row["company"], row["title"])
-            if rt == norm_t:
-                # Match if normalized company matches, shares prefix/substring, or title is a specific multi-word role already notified
-                comp_match = (rc == norm_c) or (rc and norm_c and (rc in norm_c or norm_c in rc))
-                specific_notified_title = (row["notified"] == 1 and len(norm_t.split()) >= 4)
-                if comp_match or specific_notified_title:
-                    conn.close()
-                    return True
+            if are_same_job(company, title, row["company"], row["title"], b_notified=(row["notified"] == 1)):
+                conn.close()
+                return True
+
+    conn.close()
+    return False
+
+
+def is_job_notified_in_db(job_id: str, company: str, title: str, db_path: str) -> bool:
+    """Checks if a job (by ID or fuzzy company+title) is already marked notified=1 in a specific SQLite DB file."""
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT 1 FROM seen_jobs WHERE id = ? AND notified = 1", (job_id,))
+    if cursor.fetchone() is not None:
+        conn.close()
+        return True
+
+    if company and title:
+        cursor.execute("SELECT company, title FROM seen_jobs WHERE notified = 1")
+        for row in cursor.fetchall():
+            if are_same_job(company, title, row["company"], row["title"], b_notified=True):
+                conn.close()
+                return True
 
     conn.close()
     return False

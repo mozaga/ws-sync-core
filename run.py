@@ -9,7 +9,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from config import TARGET_BOARDS
-from database import init_db, is_job_seen, record_job, mark_notified, get_stats
+from database import init_db, is_job_seen, is_job_notified_in_db, are_same_job, record_job, mark_notified, get_stats
 from matcher import evaluate_job
 from notifier import send_digest_alert
 from fetchers.greenhouse import fetch_greenhouse_jobs
@@ -94,23 +94,29 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
 
     logger.info(f"Retrieved {len(all_jobs)} total live items across all feeds.")
 
-    # 4. Filter and Score
+    # 4. Filter and Score (with within-sweep cross-board deduplication)
     newly_qualified_jobs = []
     seen_in_this_sweep = set()
+    seen_pairs_in_this_sweep = []
 
     for job in all_jobs:
         job_id = job["id"]
+        j_comp = job.get("company", "")
+        j_title = job.get("title", "")
+
         if job_id in seen_in_this_sweep:
+            continue
+        if any(are_same_job(j_comp, j_title, sc, st, b_notified=True) for sc, st in seen_pairs_in_this_sweep):
             continue
         seen_in_this_sweep.add(job_id)
 
         # Skip if already evaluated/notified in previous sweeps (even across different job boards)
-        if is_job_seen(job_id, job.get("company", ""), job.get("title", "")):
+        if is_job_seen(job_id, j_comp, j_title):
             continue
 
         evaluation = evaluate_job(
-            title=job.get("title", ""),
-            company=job.get("company", ""),
+            title=j_title,
+            company=j_comp,
             location=job.get("location", ""),
             description=job.get("description", ""),
             published_at=job.get("published_at")
@@ -124,6 +130,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
 
         if evaluation["is_match"]:
             logger.info(f"🎯 NEW MATCH: {job['title']} @ {job['company']} ({job['match_score']}%)")
+            seen_pairs_in_this_sweep.append((j_comp, j_title))
             newly_qualified_jobs.append(job)
         else:
             # Record non-matching job so we don't re-process it next cycle
@@ -160,13 +167,18 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         from database import get_unnotified_matches
         buffered_jobs = get_unnotified_matches()
 
-        # Merge newly qualified with buffered (avoiding duplicates)
+        # Merge newly qualified with buffered (avoiding cross-board & fuzzy duplicates)
         seen_ids = set()
+        seen_pairs = []
         combined_to_send = []
         for j in newly_qualified_jobs + buffered_jobs:
-            if j["id"] not in seen_ids:
-                seen_ids.add(j["id"])
-                combined_to_send.append(j)
+            if j["id"] in seen_ids:
+                continue
+            if any(are_same_job(j.get("company", ""), j.get("title", ""), sc, st, b_notified=True) for sc, st in seen_pairs):
+                continue
+            seen_ids.add(j["id"])
+            seen_pairs.append((j.get("company", ""), j.get("title", "")))
+            combined_to_send.append(j)
 
     # 6. Dispatch Curated Digest if matches exist (Ultra-Fresh Sorted First & Company Diversity)
     if combined_to_send:
@@ -182,21 +194,88 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
                 diverse_jobs.append(j)
                 company_counts[comp_key] = company_counts.get(comp_key, 0) + 1
 
+        # Pre-dispatch fresh check against latest origin/main jobs.db to guarantee
+        # zero duplicate emails if an overlapping schedule/webhook run just sent these jobs minutes ago!
+        if not dry_run:
+            diverse_jobs = _filter_already_notified_on_remote(diverse_jobs)
+            if not diverse_jobs:
+                logger.info("All candidate jobs were already notified by a recent overlapping run. Skipping duplicate email.")
+                return 0
+
         logger.info(f"Sending off-hours newsletter digest with {len(diverse_jobs)} diverse jobs (capped at 2/company)...")
         if not dry_run:
             for j in diverse_jobs:
                 record_job(j)
 
-            send_digest_alert(diverse_jobs)
+            sent_ok = send_digest_alert(diverse_jobs)
 
-            for j in diverse_jobs:
-                mark_notified(j["id"])
+            if sent_ok:
+                for j in diverse_jobs:
+                    mark_notified(j["id"])
         else:
             print(f"[DRY-RUN] Would send newsletter digest for {len(diverse_jobs)} jobs.")
         return len(diverse_jobs)
     else:
         logger.info("No new qualified matches this sweep. Inbox kept clean.")
         return 0
+
+
+def _refresh_db_from_git():
+    """
+    When running inside GitHub Actions (GITHUB_ACTIONS=true), pulls the very latest
+    jobs.db from origin/main BEFORE scanning so that if a scheduled run and webhook run
+    queued minutes apart, actions/checkout@v4's pinned github.sha never causes a stale DB
+    re-send of jobs that were just emailed a few minutes earlier.
+    """
+    import os
+    import subprocess
+    from config import DB_PATH
+
+    if os.getenv("GITHUB_ACTIONS") != "true":
+        return
+
+    try:
+        subprocess.run(["git", "fetch", "origin", "main"], check=False)
+        res = subprocess.run(["git", "checkout", "origin/main", "--", DB_PATH], check=False)
+        if res.returncode == 0:
+            logger.info("Git DB Refresh: Loaded latest jobs.db from origin/main before scan.")
+    except Exception as e:
+        logger.warning(f"Git DB Refresh warning: {e}")
+
+
+def _filter_already_notified_on_remote(candidate_jobs: list) -> list:
+    """
+    Final race-condition guard right before sending an email in GitHub Actions:
+    fetches origin/main's jobs.db into /tmp/remote_latest_jobs.db and drops any job
+    that was already marked notified=1 by an overlapping run during this sweep.
+    """
+    import os
+    import subprocess
+    from config import DB_PATH
+
+    if os.getenv("GITHUB_ACTIONS") != "true" or not candidate_jobs:
+        return candidate_jobs
+
+    tmp_remote_db = "/tmp/remote_latest_jobs.db"
+    try:
+        subprocess.run(["git", "fetch", "origin", "main"], check=False)
+        show_res = subprocess.run(["git", "show", f"origin/main:{DB_PATH}"], capture_output=True)
+        if show_res.returncode != 0 or not show_res.stdout:
+            return candidate_jobs
+
+        with open(tmp_remote_db, "wb") as f:
+            f.write(show_res.stdout)
+
+        fresh_jobs = []
+        for j in candidate_jobs:
+            if is_job_notified_in_db(j["id"], j.get("company", ""), j.get("title", ""), tmp_remote_db):
+                logger.info(f"🛡️ Duplicate Guard: Skipping '{j.get('title')} @ {j.get('company')}' (already notified on origin/main).")
+                continue
+            fresh_jobs.append(j)
+        return fresh_jobs
+    except Exception as e:
+        logger.warning(f"Remote duplicate check warning: {e}")
+        return candidate_jobs
 
 
 def _sync_seen_db_to_git():
@@ -278,6 +357,8 @@ def main():
         return
 
     if args.once:
+        if not args.dry_run:
+            _refresh_db_from_git()
         run_single_scan(dry_run=args.dry_run, force_send=args.force_send)
         if not args.dry_run:
             _sync_seen_db_to_git()
