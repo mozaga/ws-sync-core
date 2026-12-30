@@ -29,7 +29,7 @@ LINKEDIN_SA_SNIPER_QUERIES = [
     "Marketing Manager OR Brand Manager OR Digital Marketing OR Marketing Specialist",
     "CRM Manager OR Campaign Manager OR Growth Marketing OR Lifecycle Marketing",
     "Communications Manager OR Corporate Communications OR Content Manager OR Public Relations",
-    "Customer Experience OR Customer Success Manager OR Product Manager OR Product Owner OR Project Manager",
+    "Customer Experience OR Customer Success Manager OR Product Manager OR Product Owner OR Product Marketing",
     "Data Analyst OR BI Analyst OR Business Intelligence OR Market Research OR Customer Insights",
 ]
 
@@ -45,7 +45,7 @@ LINKEDIN_SA_DEEP_QUERIES = [
     "Content Manager OR Social Media Manager OR Community Manager",
     "Customer Experience OR Customer Success Manager OR Client Success",
     "Product Manager OR Product Owner OR Product Analyst",
-    "Project Manager OR Programme Manager OR Service Delivery Manager",
+    "Product Marketing OR Growth Manager OR Brand Strategist",
     "Data Analyst OR BI Analyst OR Business Intelligence",
     "Market Research OR Customer Insights OR Analytics Manager",
 ]

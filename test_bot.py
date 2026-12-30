@@ -250,11 +250,11 @@ def run_tests():
             "disqualify_keyword": "experience"
         },
         {
-            "name": "Disqualification Case 9B: Domain Words Between Years & Experience ('10 Years project management experience')",
-            "title": "Programme Manager",
+            "name": "Disqualification Case 9B: Domain Words Between Years & Experience ('10 Years operations management experience')",
+            "title": "Operations Manager",
             "company": "ABSA BANK LIMITED",
             "location": "Johannesburg, South Africa",
-            "description": "With over 100 years of rich history. Project Management Diploma Essential – 10 Years project management experience in financial services.",
+            "description": "With over 100 years of rich history. 10 Years operations management experience in financial services.",
             "expect_match": False,
             "disqualify_keyword": "experience"
         },
@@ -393,6 +393,33 @@ def run_tests():
             "description": "Manage supplier contracts, purchasing, Excel reporting, and stakeholder KPIs.",
             "expect_match": False,
             "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 19: Project Manager Role (Excluded Engineering/PM Track)",
+            "title": "Commercial Project Manager",
+            "company": "Innomotics",
+            "location": "Midrand, Gauteng, South Africa",
+            "description": "Manage commercial delivery schedules, stakeholder reporting, and cross-functional teams. 3-5 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 20: Project Coordinator Role (Excluded PM Track)",
+            "title": "Project Coordinator: Strategic Projects & NIPP",
+            "company": "Liebherr Africa",
+            "location": "Springs, Gauteng, South Africa",
+            "description": "Coordinate strategic project timelines, reporting dashboards, and stakeholder updates. 3 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 21: Formal PM Certification Sought (PMP / PRINCE2)",
+            "title": "Business Transformation Specialist",
+            "company": "Enterprise Corp",
+            "location": "Sandton, Gauteng, South Africa",
+            "description": "Lead business transformation initiatives. PMP or PRINCE2 certification in Project Management required. 3-5 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "certification"
         }
     ]
 

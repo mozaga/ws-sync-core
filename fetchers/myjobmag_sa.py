@@ -25,7 +25,7 @@ MYJOBMAG_GAUTENG_QUERIES = [
     "Customer Experience",
     "Product Manager",
     "Product Owner",
-    "Project Manager",
+    "Brand Strategist",
     "Data Analyst",
 ]
 

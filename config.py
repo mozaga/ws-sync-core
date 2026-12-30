@@ -46,7 +46,6 @@ TARGET_ROLE_PATTERNS = [
     r"\bstrategy and operations\b",
     r"\bstrategy & operations\b",
     r"\bstrategic initiatives\b",
-    r"\bstrategic projects\b",
     r"\bbizops\b",
     r"\bbusiness operations\b",
     r"\boperations manager\b",
@@ -232,13 +231,6 @@ TARGET_ROLE_PATTERNS = [
     r"\bimplementation manager\b",
     r"\bimplementation consultant\b",
     r"\bservice delivery manager\b",
-    r"\bproject coordinator\b",
-    r"\bproject manager\b",
-    r"\bprogram manager\b",
-    r"\bprogramme manager\b",
-    r"\bpmo analyst\b",
-    r"\bpmo specialist\b",
-    r"\bpmo coordinator\b",
     r"\bdelivery manager\b",
     r"\bdelivery lead\b",
 
@@ -295,8 +287,6 @@ QUALIFICATION_TITLE_ANCHORS = [
     r"\bresearch\b",
     r"\bcommercial\b",
     r"\bprocess\b",
-    r"\bproject\b",
-    r"\bprogram(?:me)?\b",
     r"\boperations\b",
     r"\bvalue proposition\b",
 ]
@@ -424,6 +414,13 @@ DISQUALIFIED_ROLE_PATTERNS = [
     r"\broaming\b",
     r"\bscrum master\b",
     r"\blean six sigma\b",
+    r"\bprojects?\b",
+    r"\bprogram(?:me)? manager\b",
+    r"\bprogram(?:me)? coordinator\b",
+    r"\bprogram(?:me)? officer\b",
+    r"\bprogram(?:me)? lead\b",
+    r"\bpmo\b",
+    r"\bwil\s+program(?:me)?\b",
     r"\badministrative\b",
     r"\bmotorcycle\b",
     r"\bmanufacturing analyst\b",
@@ -523,6 +520,25 @@ RIGID_DEGREE_DISQUALIFIERS = [
     r"\bmba\s*(?:is\s*)?(?:required|mandatory|essential)\b",
     r"\bmaster'?s?\s*degree\s*(?:is\s*)?(?:required|mandatory|essential)\b",
     r"\bphd\s*(?:is\s*)?(?:required|mandatory|essential)\b",
+]
+
+# Unconditional Certification & Registration Disqualifiers:
+# Strictly blocks roles seeking formal project management, engineering, IT governance,
+# or statutory certifications the candidate does not hold (never bypassed by words like "management" or "business").
+CERTIFICATION_DISQUALIFIERS = [
+    r"\bpmp\b",
+    r"\bprince\s*2\b",
+    r"\bcapm\b",
+    r"\bpmbok\b",
+    r"\bpmi[-\s]*(?:acp|pmp|rmp|certified|certification)\b",
+    r"\bsacpcmp\b",
+    r"\bpr\.?\s*cpm\b",
+    r"\becsa\b",
+    r"\btogaf\b",
+    r"\bcobit\b",
+    r"\bproject management\s+(?:certification|certificate|diploma|degree|qualification)\b",
+    r"\b(?:certified\s+)?scrum\s+master\b",
+    r"\bsafe\s+(?:agilist|scrum|certification|certified)\b",
 ]
 
 # Gauteng / Johannesburg & Remote South Africa Location Keywords

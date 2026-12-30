@@ -14,6 +14,7 @@ from config import (
     DISQUALIFIED_ROLE_PATTERNS,
     EXPERIENCE_DISQUALIFIER_PATTERNS,
     RIGID_DEGREE_DISQUALIFIERS,
+    CERTIFICATION_DISQUALIFIERS,
     SA_LOCATION_KEYWORDS,
     NON_GAUTENG_SA_DISQUALIFIERS,
     TRUE_GLOBAL_REMOTE_KEYWORDS,
@@ -142,6 +143,15 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
                     "disqualify_reason": f"Disqualified: Technical or non-fit qualification required ('{matched_term}')",
                 }
 
+    # --- 1E. HARD FILTER: UNCONDITIONAL CERTIFICATION DISQUALIFIERS (PMP, PRINCE2, SACPCMP, ECSA, etc.) ---
+    for cert_pat in CERTIFICATION_DISQUALIFIERS:
+        cert_m = re.search(cert_pat, combined_text)
+        if cert_m:
+            return {
+                "is_match": False,
+                "disqualify_reason": f"Disqualified: Formal project/engineering certification sought ('{cert_m.group(0)}')",
+            }
+
     # --- 2. HARD FILTER: STRICT ANTI-AGENCY SHIELD ---
     #Broad single-word recruitment/agency terms ("talent", "recruit", "personnel", "placements", "resourcing", "staffing")
     # must ONLY be checked in the COMPANY NAME so normal in-house job descriptions saying
@@ -262,7 +272,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     elif any(k in title_lower for k in ["communication", "brand", "public relations", "pr ", "content", "social media", "community"]):
         score += 15
         talking_points.append("Directly aligns with your Bachelor's degree in Strategic Communications and brand narrative experience.")
-    elif any(k in title_lower for k in ["customer journey", "customer experience", "client experience", "cx", "customer success", "client success", "client engagement", "client solutions", "conversion", "value proposition", "service delivery", "implementation", "onboarding", "project", "program", "pmo"]):
+    elif any(k in title_lower for k in ["customer journey", "customer experience", "client experience", "cx", "customer success", "client success", "client engagement", "client solutions", "conversion", "value proposition", "service delivery", "implementation", "onboarding"]):
         score += 15
         talking_points.append("Directly leverages your customer journey mapping, client success, and funnel conversion optimization expertise.")
     elif any(k in title_lower for k in ["data analyst", "bi analyst", "business intelligence", "analytics", "insights", "reporting", "research"]):

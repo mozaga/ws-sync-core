@@ -44,7 +44,7 @@ INDEED_SA_QUERIES = [
     '"Content Strategist" OR "Content Manager" OR "Social Media Manager" OR "Community Manager"',
     '"Customer Experience" OR "Customer Success Manager" OR "Customer Journey" OR "Client Success"',
     '"Product Manager" OR "Product Owner" OR "Product Analyst" OR "Product Specialist"',
-    '"Project Manager" OR "Program Manager" OR "Programme Manager" OR "Service Delivery Manager"',
+    '"Product Marketing" OR "Growth Manager" OR "Brand Strategist" OR "Business Transformation"',
     '"Data Analyst" OR "BI Analyst" OR "Business Intelligence" OR "Customer Insights" OR "Market Research"',
     '"Strategic Communications" OR "Marketing Degree" OR "Customer Service Manager" OR "Change Management"',
 ]

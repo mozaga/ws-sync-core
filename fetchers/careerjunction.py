@@ -30,7 +30,7 @@ CJ_SEARCH_QUERIES = [
     "Customer Success Manager",
     "Product Manager",
     "Product Owner",
-    "Project Manager",
+    "Product Marketing",
     "Data Analyst",
     "Business Intelligence",
     "Market Research",
