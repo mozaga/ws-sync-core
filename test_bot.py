@@ -523,6 +523,43 @@ def run_tests():
     assert are_same_job("PayInc", "Business Analyst - (847)", "PayInc", "Business Analyst")
     print("✅ Cross-platform & fuzzy within-sweep deduplication verified!")
 
+    # Verify Path C direct corporate & SA niche parsers (Bizcommunity, Simplify.hr, SA Enterprises)
+    from fetchers.bizcommunity import _parse_biz_time
+    from fetchers.simplify_sa import _parse_simplify_date
+    from fetchers.sa_enterprises import (
+        _parse_coarse_date,
+        SF_RMK_PORTALS,
+        ORACLE_HCM_PORTALS,
+        SMARTRECRUITERS_PORTALS,
+        BREEZY_PORTALS,
+        RECRUITEE_PORTALS,
+        WORKDAY_PORTALS,
+    )
+    import time as _time
+
+    _now = _time.time()
+    biz_ts, biz_coarse = _parse_biz_time("2 days")
+    assert 40 * 3600 < (_now - biz_ts) < 47 * 3600 and biz_coarse is True
+    biz_hr, biz_hr_coarse = _parse_biz_time("3 hours")
+    assert 2.5 * 3600 < (_now - biz_hr) < 3.5 * 3600 and biz_hr_coarse is False
+
+    simp_hr = _parse_simplify_date("10 hours ago")
+    assert 9.5 * 3600 < (_now - simp_hr) < 10.5 * 3600
+
+    wd_today, wd_c1 = _parse_coarse_date("Posted Today")
+    assert (_now - wd_today) < 3600 and wd_c1 is True
+    wd_2d, wd_c2 = _parse_coarse_date("Posted 2 Days Ago")
+    assert 40 * 3600 < (_now - wd_2d) < 47 * 3600 and wd_c2 is True
+    wd_old, _ = _parse_coarse_date("Posted 30+ Days Ago")
+    assert (_now - wd_old) > 20 * 86400
+
+    total_direct_portals = (
+        len(SF_RMK_PORTALS) + len(ORACLE_HCM_PORTALS) + len(SMARTRECRUITERS_PORTALS)
+        + len(BREEZY_PORTALS) + len(RECRUITEE_PORTALS) + len(WORKDAY_PORTALS)
+    )
+    assert total_direct_portals >= 40, f"Expected 40+ direct SA corporate portals, got {total_direct_portals}"
+    print(f"✅ Path C direct portal parsers & {total_direct_portals} verified corporate portals validated!")
+
     print("\n" + "=" * 60)
     print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")
     print("=" * 60)

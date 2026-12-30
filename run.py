@@ -20,6 +20,9 @@ from fetchers.indeed_sa import fetch_indeed_sa_jobs
 from fetchers.pnet import fetch_pnet_jobs
 from fetchers.careerjunction import fetch_careerjunction_jobs
 from fetchers.myjobmag_sa import fetch_myjobmag_sa_jobs
+from fetchers.bizcommunity import fetch_bizcommunity_jobs
+from fetchers.simplify_sa import fetch_simplify_sa_jobs
+from fetchers.sa_enterprises import fetch_sa_enterprise_jobs
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("JobRadar")
@@ -69,6 +72,9 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
         tasks.append(executor.submit(fetch_pnet_jobs))
         tasks.append(executor.submit(fetch_careerjunction_jobs))
         tasks.append(executor.submit(fetch_myjobmag_sa_jobs))
+        tasks.append(executor.submit(fetch_bizcommunity_jobs))
+        tasks.append(executor.submit(fetch_simplify_sa_jobs))
+        tasks.append(executor.submit(fetch_sa_enterprise_jobs))
 
         for future in as_completed(tasks):
             try:

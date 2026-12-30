@@ -1035,13 +1035,16 @@ PERMANENT_INDICATORS = [
 TARGET_BOARDS = {
     "greenhouse": [
         # Verified active Greenhouse endpoints with SA / EMEA / Worldwide hiring
+        "takealotcom",
+        "takealotgroup",
+        "entersekt",
+        "luno",
+        "offerzen",
         "canonical",
         "gitlab",
         "elastic",
         "godaddy",
         "remotecom",
-        "luno",
-        "offerzen",
         "binance",
         "wikimedia",
     ],
@@ -1052,7 +1055,8 @@ TARGET_BOARDS = {
         "toptal",
     ],
     "ashby": [
-        # Modern product, analytics & operations teams
+        # Verified SA fintech + modern product, analytics & operations teams
+        "ozow",
         "linear",
         "ramp",
         "posthog",
