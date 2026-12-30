@@ -151,6 +151,24 @@ def run_tests():
             "min_score": 80
         },
         {
+            "name": "Target Case 16: PNet Gauteng Suburb Hub (Samrand / Longmeadow / Meadowdale)",
+            "title": "Product Manager",
+            "company": "Poynting Group",
+            "location": "Samrand, South Africa",
+            "description": "Own the product roadmap, customer insights, and commercial launch strategy. 3-5 years experience in product management and analytics.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
+            "name": "Target Case 17: PNet JHB Northern Suburbs (Not Confused with Cape Town Northern Suburbs)",
+            "title": "Marketing Manager",
+            "company": "Apex Consumer Brands",
+            "location": "JHB - Northern Suburbs, South Africa",
+            "description": "Lead in-house brand strategy, digital campaigns, CRM retention, and Google Analytics reporting. 3-5 years experience.",
+            "expect_match": True,
+            "min_score": 85
+        },
+        {
             "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
             "title": "Product Operations Lead",
             "company": "Vivid Media Digital Agency",

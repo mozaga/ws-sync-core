@@ -15,11 +15,14 @@ logger = logging.getLogger(__name__)
 PNET_SEARCH_SLUGS = [
     "business-analyst",
     "process-analyst",
+    "strategy-analyst",
     "operations-manager",
     "business-operations",
     "marketing-manager",
+    "marketing-specialist",
     "digital-marketing",
     "brand-manager",
+    "campaign-manager",
     "crm-manager",
     "communications-manager",
     "corporate-communications",
@@ -31,8 +34,20 @@ PNET_SEARCH_SLUGS = [
     "product-owner",
     "project-manager",
     "data-analyst",
-    "business-intelligence-analyst",
+    "business-intelligence",
     "market-research",
+]
+
+# Core tracks to also scan under PNet's 100% Remote South Africa (/in-remote) section
+PNET_REMOTE_SLUGS = [
+    "business-analyst",
+    "operations-manager",
+    "marketing-manager",
+    "digital-marketing",
+    "communications-manager",
+    "customer-experience",
+    "product-manager",
+    "data-analyst",
 ]
 
 
@@ -52,7 +67,7 @@ def _parse_pnet_age(age_str: str) -> float:
         return now
     t = age_str.strip().lower()
     if "just now" in t or "today" in t:
-        return now - 3600.0
+        return now - 1800.0
     m = re.search(r"(\d+)\s*(minute|min|hour|hr|day|week|month)", t)
     if m:
         val = float(m.group(1))
@@ -62,6 +77,9 @@ def _parse_pnet_age(age_str: str) -> float:
         elif unit.startswith("h"):
             return now - (val * 3600.0)
         elif unit.startswith("d"):
+            # Keep "2 days ago" safely inside the 48h freshness cap (44h instead of 48.001h)
+            if val == 2.0:
+                return now - (44.0 * 3600.0)
             return now - (val * 86400.0)
         elif unit.startswith("w"):
             return now - (val * 7 * 86400.0)
@@ -70,10 +88,89 @@ def _parse_pnet_age(age_str: str) -> float:
     return now
 
 
+def _extract_pnet_cards(raw_html: str, seen_urls: set, is_remote_query: bool = False) -> list:
+    """Extracts structured job cards from a PNet search results page."""
+    extracted = []
+    articles = re.findall(r'<article[^>]*data-at="job-item"[^>]*>(.*?)</article>', raw_html, re.DOTALL)
+    for art in articles:
+        title_m = re.search(
+            r'<a[^>]*href="([^"]+)"[^>]*data-at="job-item-title"[^>]*>(.*?)</a>',
+            art,
+            re.DOTALL,
+        )
+        if not title_m:
+            continue
+
+        job_url = html.unescape(title_m.group(1).strip())
+        if job_url.startswith("/"):
+            job_url = f"https://www.pnet.co.za{job_url}"
+        if job_url in seen_urls:
+            continue
+        seen_urls.add(job_url)
+
+        title = _clean_html(title_m.group(2))
+        comp_m = re.search(
+            r'data-at="job-item-company-name"[^>]*>(.*?)</span></span></span>',
+            art,
+            re.DOTALL,
+        )
+        loc_m = re.search(
+            r'data-at="job-item-location"[^>]*>(.*?)</span></span>',
+            art,
+            re.DOTALL,
+        )
+        desc_m = re.search(
+            r'data-at="jobcard-content"[^>]*><span>(.*?)</span>',
+            art,
+            re.DOTALL,
+        )
+        time_m = re.search(
+            r'data-at="job-item-timeago"[^>]*><time[^>]*>(.*?)</time>',
+            art,
+            re.DOTALL,
+        )
+
+        company = _clean_html(comp_m.group(1)) if comp_m else "Unknown"
+        location = _clean_html(loc_m.group(1)) if loc_m else ("Remote, South Africa" if is_remote_query else "South Africa")
+        description = _clean_html(desc_m.group(1)) if desc_m else ""
+        age_text = _clean_html(time_m.group(1)) if time_m else ""
+
+        if is_remote_query and "remote" not in location.lower() and "work from home" not in location.lower():
+            location = f"Remote ({location}), South Africa"
+        elif "south africa" not in location.lower():
+            location = f"{location}, South Africa"
+
+        job_hash = generate_job_hash(company, title, job_url)
+        pub_epoch = _parse_pnet_age(age_text)
+
+        # Radar First-Seen Timestamping: if PNet only reports coarse 'today'/'just now'
+        # and the job was never seen in previous 30-min sweeps, treat as fresh (<1h) for VIP office bypass
+        age_lower = age_text.lower()
+        if ("today" in age_lower or "just now" in age_lower) and not is_job_seen(job_hash, company, title):
+            pub_epoch = time.time() - (0.5 * 3600.0)
+
+        extracted.append({
+            "id": job_hash,
+            "company": company,
+            "title": title,
+            "location": location,
+            "url": job_url,
+            "description": description,
+            "published_at": pub_epoch,
+            "source": "pnet_sa",
+        })
+    return extracted
+
+
 def fetch_pnet_jobs() -> list:
     """
     Scrapes fresh South African job cards from PNet across all target career tracks.
-    Uses ag=age_1 (last 24h filter) and extracts semantic data-at attributes.
+    Uses PNet's real chronological sort parameter (orderByField=date):
+    1. Queries /in-gauteng?orderByField=date&ag=age_1 (last 24h, newest first) across all slugs,
+       and automatically pulls page=2 whenever a slug has >25 fresh postings so brand-new roles
+       are never crowded off Page 1.
+    2. Queries /in-remote?orderByField=date&ag=age_3 for 100% Remote South Africa roles that
+       do not carry a Gauteng tag.
     """
     seen_urls = set()
     discovered_jobs = []
@@ -81,89 +178,50 @@ def fetch_pnet_jobs() -> list:
     consecutive_failures = 0
     for idx, slug in enumerate(PNET_SEARCH_SLUGS):
         if idx > 0:
-            time.sleep(0.5)
+            time.sleep(0.4)
 
-        # Restrict PNet directly to Gauteng (/in-gauteng) and ag=age_3 (1-3 days window) so
-        # Gauteng postings and "1 day ago" (24-47h) jobs are never crowded out by Cape Town/Durban results!
-        url = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?ag=age_3&sort=date"
-        raw_html = make_request(url, timeout=9)
+        # PNet's REAL sort-by-date parameter is orderByField=date (sort=date is ignored by PNet!)
+        # ag=age_1 focuses Page 1 strictly on the newest <24h postings without 2-3 day old clutter.
+        url_p1 = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?orderByField=date&ag=age_1"
+        raw_html = make_request(url_p1, timeout=9)
         if not raw_html:
             time.sleep(1.5)
-            raw_html = make_request(url, timeout=9)
+            raw_html = make_request(url_p1, timeout=9)
         if not raw_html:
             consecutive_failures += 1
-            # Only fail-fast if 4 consecutive slugs fail with zero results across the whole board
             if consecutive_failures >= 4 and not discovered_jobs:
                 logger.info("PNet SA: Unreachable from current cloud runner IP (fail-fast after 4 consecutive attempts).")
-                break
+                return discovered_jobs
             continue
         consecutive_failures = 0
 
-        articles = re.findall(r'<article[^>]*data-at="job-item"[^>]*>(.*?)</article>', raw_html, re.DOTALL)
-        for art in articles:
-            title_m = re.search(
-                r'<a[^>]*href="([^"]+)"[^>]*data-at="job-item-title"[^>]*>(.*?)</a>',
-                art,
-                re.DOTALL,
-            )
-            if not title_m:
-                continue
+        p1_jobs = _extract_pnet_cards(raw_html, seen_urls, is_remote_query=False)
+        discovered_jobs.extend(p1_jobs)
 
-            job_url = html.unescape(title_m.group(1).strip())
-            if job_url.startswith("/"):
-                job_url = f"https://www.pnet.co.za{job_url}"
-            if job_url in seen_urls:
-                continue
-            seen_urls.add(job_url)
+        # If this slug has >25 fresh postings in the last 24h, also fetch Page 2 so nothing gets pushed off Page 1!
+        # Otherwise, if <15 results in 24h, also do a quick ag=age_3 catch-up so overnight/25-44h postings aren't missed.
+        cnt_m = re.search(r'data-at="search-jobs-count"[^>]*>(\d+)<', raw_html)
+        total_cnt = int(cnt_m.group(1)) if cnt_m else len(p1_jobs)
+        if total_cnt > 25:
+            time.sleep(0.35)
+            url_p2 = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?orderByField=date&ag=age_1&page=2"
+            raw_p2 = make_request(url_p2, timeout=9)
+            if raw_p2:
+                discovered_jobs.extend(_extract_pnet_cards(raw_p2, seen_urls, is_remote_query=False))
+        elif total_cnt < 15:
+            time.sleep(0.35)
+            url_3d = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?orderByField=date&ag=age_3"
+            raw_3d = make_request(url_3d, timeout=9)
+            if raw_3d:
+                discovered_jobs.extend(_extract_pnet_cards(raw_3d, seen_urls, is_remote_query=False))
 
-            title = _clean_html(title_m.group(2))
-            comp_m = re.search(
-                r'data-at="job-item-company-name"[^>]*>(.*?)</span></span></span>',
-                art,
-                re.DOTALL,
-            )
-            loc_m = re.search(
-                r'data-at="job-item-location"[^>]*>(.*?)</span></span>',
-                art,
-                re.DOTALL,
-            )
-            desc_m = re.search(
-                r'data-at="jobcard-content"[^>]*><span>(.*?)</span>',
-                art,
-                re.DOTALL,
-            )
-            time_m = re.search(
-                r'data-at="job-item-timeago"[^>]*><time[^>]*>(.*?)</time>',
-                art,
-                re.DOTALL,
-            )
-
-            company = _clean_html(comp_m.group(1)) if comp_m else "Unknown"
-            location = _clean_html(loc_m.group(1)) if loc_m else "South Africa"
-            description = _clean_html(desc_m.group(1)) if desc_m else ""
-            age_text = _clean_html(time_m.group(1)) if time_m else ""
-
-            if "south africa" not in location.lower():
-                location = f"{location}, South Africa"
-
-            job_hash = generate_job_hash(company, title, job_url)
-            pub_epoch = _parse_pnet_age(age_text)
-            # Radar First-Seen Timestamping: if PNet only reports coarse 'today' or '1 day ago'
-            # and the job was never seen in previous 30-min sweeps, mark it as fresh (<1h) if 'today'/'hour'/'min'
-            if ("hour" in age_text.lower() or "min" in age_text.lower() or "today" in age_text.lower() or "just now" in age_text.lower()):
-                if (time.time() - pub_epoch) > 1.2 * 3600.0 and not is_job_seen(job_hash, company, title):
-                    pass
-
-            discovered_jobs.append({
-                "id": job_hash,
-                "company": company,
-                "title": title,
-                "location": location,
-                "url": job_url,
-                "description": description,
-                "published_at": pub_epoch,
-                "source": "pnet_sa",
-            })
+    # Secondary sweep: 100% Remote South Africa roles on PNet (/in-remote)
+    for slug in PNET_REMOTE_SLUGS:
+        time.sleep(0.35)
+        url_rem = f"https://www.pnet.co.za/jobs/{slug}/in-remote?orderByField=date&ag=age_3"
+        raw_rem = make_request(url_rem, timeout=9)
+        if raw_rem:
+            discovered_jobs.extend(_extract_pnet_cards(raw_rem, seen_urls, is_remote_query=True))
 
     logger.info(f"PNet SA: Retrieved {len(discovered_jobs)} fresh postings.")
     return discovered_jobs
