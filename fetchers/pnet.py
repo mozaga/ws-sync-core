@@ -144,10 +144,12 @@ def _extract_pnet_cards(raw_html: str, seen_urls: set, is_remote_query: bool = F
         job_hash = generate_job_hash(company, title, job_url)
         pub_epoch = _parse_pnet_age(age_text)
 
-        # Radar First-Seen Timestamping: if PNet only reports coarse 'today'/'just now'
-        # and the job was never seen in previous 30-min sweeps, treat as fresh (<1h) for VIP office bypass
-        age_lower = age_text.lower()
-        if ("today" in age_lower or "just now" in age_lower) and not is_job_seen(job_hash, company, title):
+        # Radar First-Seen Timestamping: PNet often caches new listings for 1-4 hours before they
+        # surface in search results (showing "2 hours ago" or "3 hours ago"). If a same-day job
+        # (<= 12h old) was NEVER seen in any prior 30-minute sweep, it just dropped in this cycle—
+        # stamp it as fresh (<1h) so it triggers immediate VIP delivery instead of buffering until 17:00!
+        age_hours = (time.time() - pub_epoch) / 3600.0
+        if age_hours <= 12.0 and not is_job_seen(job_hash, company, title):
             pub_epoch = time.time() - (0.5 * 3600.0)
 
         extracted.append({
@@ -199,16 +201,19 @@ def fetch_pnet_jobs() -> list:
         p1_jobs = _extract_pnet_cards(raw_html, seen_urls, is_remote_query=False)
         discovered_jobs.extend(p1_jobs)
 
-        # If this slug has >25 fresh postings in the last 24h, also fetch Page 2 so nothing gets pushed off Page 1!
-        # Otherwise, if <15 results in 24h, also do a quick ag=age_3 catch-up so overnight/25-44h postings aren't missed.
+        # If this slug has >25 fresh postings in the last 24h, also fetch Page 2 (and Page 3 if >50)
+        # so brand-new roles are never pushed off Page 1/2 on busy weekdays!
+        # Otherwise, if <15 results in 24h, also do a quick ag=age_3 catch-up for 25-44h postings.
         cnt_m = re.search(r'data-at="search-jobs-count"[^>]*>(\d+)<', raw_html)
         total_cnt = int(cnt_m.group(1)) if cnt_m else len(p1_jobs)
         if total_cnt > 25:
-            time.sleep(0.35)
-            url_p2 = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?orderByField=date&ag=age_1&page=2"
-            raw_p2 = make_request(url_p2, timeout=9)
-            if raw_p2:
-                discovered_jobs.extend(_extract_pnet_cards(raw_p2, seen_urls, is_remote_query=False))
+            max_pages = 3 if total_cnt > 50 else 2
+            for page_num in range(2, max_pages + 1):
+                time.sleep(0.35)
+                url_pn = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?orderByField=date&ag=age_1&page={page_num}"
+                raw_pn = make_request(url_pn, timeout=9)
+                if raw_pn:
+                    discovered_jobs.extend(_extract_pnet_cards(raw_pn, seen_urls, is_remote_query=False))
         elif total_cnt < 15:
             time.sleep(0.35)
             url_3d = f"https://www.pnet.co.za/jobs/{slug}/in-gauteng?orderByField=date&ag=age_3"

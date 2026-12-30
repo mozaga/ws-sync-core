@@ -709,6 +709,8 @@ SA_LOCATION_KEYWORDS = [
     "remote, south africa",
     "remote (south africa)",
     "south africa (remote)",
+    "home based, south africa",
+    "home-based, south africa",
     "work from home",
 ]
 

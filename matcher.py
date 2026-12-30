@@ -182,7 +182,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     has_non_gauteng_sa = any(
         re.search(r"\b" + re.escape(kw) + r"\b", loc_and_title_and_intro) for kw in NON_GAUTENG_SA_DISQUALIFIERS
     )
-    is_remote_anywhere_in_sa = ("remote" in loc_lower or "work from home" in loc_lower) and (
+    is_remote_anywhere_in_sa = ("remote" in loc_lower or "work from home" in loc_lower or "home based" in loc_lower or "home-based" in loc_lower) and (
         "south africa" in loc_lower or has_gauteng_or_remote_sa
     ) and not any(re.search(r"\b" + re.escape(kw) + r"\b", f"{loc_lower} {title_lower}") for kw in NON_GAUTENG_SA_DISQUALIFIERS)
 

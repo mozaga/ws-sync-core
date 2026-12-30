@@ -34,29 +34,44 @@ INDEED_ZA_HEADERS = {
     "indeed-locale": "en-ZA",
 }
 
-INDEED_SA_QUERIES = [
-    'Business Analyst OR "Process Analyst" OR "Commercial Analyst" OR "Business Process"',
-    '"Operations Manager" OR "Operations Specialist" OR "Business Operations" OR "Strategy Analyst"',
-    '"Marketing Manager" OR "Brand Manager" OR "Marketing Specialist" OR "Marketing Coordinator"',
-    '"Digital Marketing" OR "Performance Marketing" OR "Growth Marketing" OR "Paid Media"',
-    '"CRM Manager" OR "Campaign Manager" OR "Lifecycle Marketing" OR "Loyalty Manager"',
-    '"Communications Manager" OR "Communications Specialist" OR "Corporate Communications" OR "Public Relations"',
-    '"Content Strategist" OR "Content Manager" OR "Social Media Manager" OR "Community Manager"',
-    '"Customer Experience" OR "Customer Success Manager" OR "Customer Journey" OR "Client Success"',
-    '"Product Manager" OR "Product Owner" OR "Product Analyst" OR "Product Specialist"',
-    '"Product Marketing" OR "Growth Manager" OR "Brand Strategist" OR "Business Transformation"',
-    '"Data Analyst" OR "BI Analyst" OR "Business Intelligence" OR "Customer Insights" OR "Market Research"',
-    '"Strategic Communications" OR "Marketing Degree" OR "Customer Service Manager" OR "Change Management"',
+# Phase 1: Ultra-Fresh 6-Hour Sniper Pass (catches brand-new drops immediately with zero 24-48h clutter)
+INDEED_SA_SNIPER_QUERIES = [
+    "Marketing OR Brand OR Digital Marketing",
+    "Communications OR Content OR Social Media OR CRM",
+    "Business Analyst OR Process Analyst OR Commercial Analyst OR Strategy",
+    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Customer Experience OR Customer Success OR Customer Service Manager",
+    "Product Manager OR Product Owner OR Data Analyst OR Business Intelligence OR Market Research",
+]
+
+# Phase 2: Broad 48-Hour Gauteng Deep Pass (replaces overly-narrow quoted phrases that missed postings)
+INDEED_SA_DEEP_QUERIES = [
+    "Marketing",
+    "Brand",
+    "Communications",
+    "Digital Marketing OR Social Media OR Content OR CRM OR Campaign",
+    "Business Analyst OR Process Analyst OR Commercial Analyst",
+    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Customer Experience OR Customer Success OR Client Success OR Customer Service Manager",
+    "Product Manager OR Product Owner OR Product Specialist OR Product Marketing",
+    "Data Analyst OR Business Intelligence OR Analytics OR Market Research OR Insights",
+    "Strategy OR Transformation OR Change Management OR Growth",
+]
+
+# Phase 3: 100% Remote South Africa Pass (captures 'Home Based' / Remote SA roles outside Gauteng coordinates)
+INDEED_SA_REMOTE_QUERIES = [
+    "Marketing OR Brand OR Digital Marketing OR Communications OR Content OR CRM",
+    "Business Analyst OR Operations OR Strategy OR Customer Experience OR Product OR Data Analyst OR Business Intelligence",
 ]
 
 GRAPHQL_TEMPLATE = """
 query GetJobData {{
   jobSearch(
     what: {what}
-    location: {{where: "Johannesburg, Gauteng", radius: 50, radiusUnit: MILES}}
-    limit: 35
+    location: {{where: {where}, radius: 50, radiusUnit: MILES}}
+    limit: 50
     sort: DATE
-    filters: [{{ date: {{ field: "dateOnIndeed", start: "48h" }} }}]
+    filters: [{{ date: {{ field: "dateOnIndeed", start: "{start}" }} }}]
   ) {{
     results {{
       job {{
@@ -92,78 +107,101 @@ def _strip_html(raw: str) -> str:
 
 def fetch_indeed_sa_jobs() -> list:
     """
-    Fetches fresh (<48h) South African job listings directly from Indeed ZA's mobile GraphQL API.
+    Three-phase Indeed South Africa fetcher via Indeed's mobile GraphQL API:
+    1. 6-Hour Ultra-Fresh Sniper Pass across Gauteng (zero competition from older 24-48h posts)
+    2. 48-Hour Broad Pillar Deep Pass across Gauteng (covers Johannesburg, Sandton, Midrand, Pretoria, Centurion)
+    3. 48-Hour Remote South Africa Pass (where='Remote' for 100% Remote / Home Based SA jobs)
     """
     seen_keys = set()
     discovered_jobs = []
 
-    for idx, q in enumerate(INDEED_SA_QUERIES):
-        if idx > 0:
-            time.sleep(0.8)
+    search_passes = [
+        ("6h", "Gauteng", INDEED_SA_SNIPER_QUERIES),
+        ("48h", "Gauteng", INDEED_SA_DEEP_QUERIES),
+        ("48h", "Remote", INDEED_SA_REMOTE_QUERIES),
+    ]
 
-        gql = GRAPHQL_TEMPLATE.format(what=json.dumps(q, ensure_ascii=False))
-        payload = json.dumps({"query": gql}).encode("utf-8")
-        req = urllib.request.Request(
-            INDEED_GRAPHQL_URL,
-            data=payload,
-            headers=INDEED_ZA_HEADERS,
-            method="POST",
-        )
+    req_idx = 0
+    for start_window, where_loc, queries in search_passes:
+        is_remote_pass = where_loc.lower() == "remote"
+        for q in queries:
+            if req_idx > 0:
+                time.sleep(0.45)
+            req_idx += 1
 
-        raw_data = None
-        for use_unverified in [False, True]:
-            try:
-                ctx = ssl._create_unverified_context() if use_unverified else ssl.create_default_context()
-                with urllib.request.urlopen(req, timeout=12, context=ctx) as resp:
-                    raw_data = json.loads(resp.read().decode("utf-8", errors="replace"))
-                    break
-            except Exception as e:
-                if not use_unverified:
+            gql = GRAPHQL_TEMPLATE.format(
+                what=json.dumps(q, ensure_ascii=False),
+                where=json.dumps(where_loc, ensure_ascii=False),
+                start=start_window,
+            )
+            payload = json.dumps({"query": gql}).encode("utf-8")
+            req = urllib.request.Request(
+                INDEED_GRAPHQL_URL,
+                data=payload,
+                headers=INDEED_ZA_HEADERS,
+                method="POST",
+            )
+
+            raw_data = None
+            for use_unverified in [False, True]:
+                try:
+                    ctx = ssl._create_unverified_context() if use_unverified else ssl.create_default_context()
+                    with urllib.request.urlopen(req, timeout=12, context=ctx) as resp:
+                        raw_data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                        break
+                except Exception as e:
+                    if not use_unverified:
+                        continue
+                    logger.warning(f"Indeed SA GraphQL request failed for query '{q}': {e}")
+
+            if not raw_data:
+                continue
+
+            results = ((raw_data.get("data") or {}).get("jobSearch") or {}).get("results") or []
+            for item in results:
+                job = item.get("job") or {}
+                key = job.get("key")
+                if not key or key in seen_keys:
                     continue
-                logger.warning(f"Indeed SA GraphQL request failed for query '{q}': {e}")
+                seen_keys.add(key)
 
-        if not raw_data:
-            continue
+                title = (job.get("title") or "").strip()
+                employer = job.get("employer") or {}
+                company = (employer.get("name") or job.get("sourceEmployerName") or "Unknown").strip()
+                if not title:
+                    continue
 
-        results = ((raw_data.get("data") or {}).get("jobSearch") or {}).get("results") or []
-        for item in results:
-            job = item.get("job") or {}
-            key = job.get("key")
-            if not key or key in seen_keys:
-                continue
-            seen_keys.add(key)
+                loc_obj = job.get("location") or {}
+                city = (loc_obj.get("city") or "").strip()
+                if is_remote_pass:
+                    if city and "remote" not in city.lower():
+                        location = f"Remote ({city}), South Africa"
+                    else:
+                        location = "Remote, South Africa"
+                else:
+                    location = f"{city}, South Africa" if city else "Gauteng, South Africa"
 
-            title = (job.get("title") or "").strip()
-            employer = job.get("employer") or {}
-            company = (employer.get("name") or job.get("sourceEmployerName") or "Unknown").strip()
-            if not title:
-                continue
+                desc_obj = job.get("description") or {}
+                description = _strip_html(desc_obj.get("html") or "")
 
-            loc_obj = job.get("location") or {}
-            city = (loc_obj.get("city") or "").strip()
-            location = f"{city}, South Africa" if city else "South Africa"
+                job_url = f"https://za.indeed.com/viewjob?jk={key}"
+                job_hash = generate_job_hash(company, title, job_url)
+                published_at = parse_to_epoch(job.get("dateOnIndeed"))
+                # Radar First-Seen Timestamping: if unseen in all prior 30-min sweeps and within 24h,
+                # it dropped during the current 30-min window (prevents coarse dateOnIndeed from blocking VIP office bypass)
+                if (time.time() - published_at) <= 24 * 3600.0 and not is_job_seen(job_hash, company, title):
+                    published_at = time.time() - (0.5 * 3600.0)
 
-            desc_obj = job.get("description") or {}
-            description = _strip_html(desc_obj.get("html") or "")
+                discovered_jobs.append({
+                    "id": job_hash,
+                    "company": company,
+                    "title": title,
+                    "location": location,
+                    "url": job_url,
+                    "description": description,
+                    "published_at": published_at,
+                    "source": "indeed_sa",
+                })
 
-            job_url = f"https://za.indeed.com/viewjob?jk={key}"
-            job_hash = generate_job_hash(company, title, job_url)
-            published_at = parse_to_epoch(job.get("dateOnIndeed"))
-            # Radar First-Seen Timestamping: if unseen in all prior 30-min sweeps and within 24h,
-            # it dropped during the current 30-min window (prevents coarse dateOnIndeed from blocking VIP office bypass)
-            if (time.time() - published_at) <= 24 * 3600.0 and not is_job_seen(job_hash, company, title):
-                published_at = time.time() - (0.5 * 3600.0)
-
-            discovered_jobs.append({
-                "id": job_hash,
-                "company": company,
-                "title": title,
-                "location": location,
-                "url": job_url,
-                "description": description,
-                "published_at": published_at,
-                "source": "indeed_sa",
-            })
-
-    logger.info(f"Indeed SA (GraphQL): Retrieved {len(discovered_jobs)} fresh (<48h) postings.")
+    logger.info(f"Indeed SA (GraphQL): Retrieved {len(discovered_jobs)} fresh (<48h) postings across Gauteng & Remote SA.")
     return discovered_jobs
