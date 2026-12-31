@@ -169,6 +169,33 @@ def run_tests():
             "min_score": 85
         },
         {
+            "name": "Target Case 18: Bespoke Non-Standard Title Rescued by Explicit SA Qualification (NQF 7 Strategic Comms)",
+            "title": "Alumni & External Relations Coordinator",
+            "company": "Standard Bank",
+            "location": "Rosebank, Johannesburg, South Africa",
+            "description": "Permanent full-time role driving stakeholder engagement and narrative strategy. Requires an NQF Level 7 qualification in Strategic Communications, Marketing or Public Relations. 3-5 years experience.",
+            "expect_match": True,
+            "min_score": 75
+        },
+        {
+            "name": "Target Case 19: Non-Standard Title Rescued by Tertiary Marketing/Brand Qualification",
+            "title": "Sponsorships & Activations Lead",
+            "company": "Discovery",
+            "location": "Sandton, Gauteng, South Africa",
+            "description": "Lead national brand sponsorships and experiential activations. Relevant tertiary qualification in Marketing, Brand Management or Communications required. 3-5 years experience.",
+            "expect_match": True,
+            "min_score": 75
+        },
+        {
+            "name": "Target Case 20: Scoped Commercial/Business Operations Role Still Qualifies",
+            "title": "Business Operations Manager",
+            "company": "Takealot",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "Permanent role optimizing commercial KPIs, dashboards, SQL analytics, and cross-functional stakeholder workflows. 3-5 years experience.",
+            "expect_match": True,
+            "min_score": 80
+        },
+        {
             "name": "Disqualification Case 1: Marketing Agency (Strict Exclusion)",
             "title": "Product Operations Lead",
             "company": "Vivid Media Digital Agency",
@@ -456,6 +483,42 @@ def run_tests():
             "description": "Manage enterprise service delivery SLAs and stakeholder reporting. ITIL v4 certification required. 3-5 years experience.",
             "expect_match": False,
             "disqualify_keyword": "certification"
+        },
+        {
+            "name": "Disqualification Case 26: Physical / Transport Operations Manager",
+            "title": "Operations Manager",
+            "company": "VHAMBA TRANSPORTATION SERVICES",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "Manage daily fleet schedules, long-haul trucks, drivers, and freight dispatch across Gauteng. 3-5 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "operations"
+        },
+        {
+            "name": "Disqualification Case 27: Generic Operations Manager Without Commercial/Analytics Scope",
+            "title": "Senior Operations Manager",
+            "company": "ARVO",
+            "location": "Sandton, Gauteng, South Africa",
+            "description": "Oversee daily operational procedures, rosters, and site supervision for our regional branch.",
+            "expect_match": False,
+            "disqualify_keyword": "operations"
+        },
+        {
+            "name": "Disqualification Case 28: People / HR Operations Role",
+            "title": "People Operations Specialist",
+            "company": "InvenTel",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "Manage employee onboarding, payroll coordination, and HRIS administration. 3 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 29: Hospitality / Cleaning / Dispensary Operations Role",
+            "title": "Hotel Operations Manager",
+            "company": "Afrique Hospitality",
+            "location": "Sandton, Gauteng, South Africa",
+            "description": "Manage hotel front desk, housekeeping, and food & beverage guest operations.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
         }
     ]
 

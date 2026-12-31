@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # Phase 1A: 7 ultra-fresh 6-hour sniper queries (r21600) so brand-new postings (<1-6h old) are caught first
 LINKEDIN_SA_SNIPER_QUERIES = [
     "Business Analyst OR Process Analyst OR Commercial Analyst OR Strategy Analyst",
-    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Business Operations OR Commercial Operations OR Marketing Operations OR Customer Operations",
     "Marketing Manager OR Brand Manager OR Digital Marketing OR Marketing Specialist",
     "CRM Manager OR Campaign Manager OR Growth Marketing OR Lifecycle Marketing",
     "Communications Manager OR Corporate Communications OR Content Manager OR Public Relations",
@@ -33,11 +33,11 @@ LINKEDIN_SA_SNIPER_QUERIES = [
     "Data Analyst OR BI Analyst OR Business Intelligence OR Market Research OR Customer Insights",
 ]
 
-# Phase 1B: 12 dedicated 24-hour deep queries (r86400) so every career track gets its own 10-card allocation
-# without triggering LinkedIn's 36-request HTTP 429 burst throttle
+# Phase 1B: 14 dedicated 24-hour deep queries (r86400) including Qualification-First discovery
+# for non-standard titles requiring Strategic Communications, Marketing, PR, Media, or Corporate Affairs
 LINKEDIN_SA_DEEP_QUERIES = [
     "Business Analyst OR Process Analyst OR Commercial Analyst",
-    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Business Operations OR Commercial Operations OR Marketing Operations OR Customer Operations",
     "Marketing Manager OR Brand Manager OR Marketing Specialist",
     "Digital Marketing OR Performance Marketing OR Paid Media",
     "CRM Manager OR Campaign Manager OR Growth Marketing",
@@ -48,6 +48,8 @@ LINKEDIN_SA_DEEP_QUERIES = [
     "Product Marketing OR Growth Manager OR Brand Strategist",
     "Data Analyst OR BI Analyst OR Business Intelligence",
     "Market Research OR Customer Insights OR Analytics Manager",
+    "\"Strategic Communications\" OR \"Communications degree\" OR \"Marketing degree\" OR \"BCom Marketing\"",
+    "\"Corporate Affairs\" OR \"Stakeholder Engagement\" OR \"Brand Activation\" OR \"Reputation\" OR \"Partnerships\"",
 ]
 
 # Phase 1C: 4 dedicated 100% Remote South Africa queries (location=South Africa + f_WT=2 Remote filter)
@@ -55,7 +57,7 @@ LINKEDIN_SA_DEEP_QUERIES = [
 LINKEDIN_SA_REMOTE_QUERIES = [
     "Marketing Manager OR Brand Manager OR Digital Marketing OR Product Marketing OR Growth Marketing",
     "CRM Manager OR Campaign Manager OR Communications Manager OR Content Manager OR Social Media Manager",
-    "Business Analyst OR Process Analyst OR Operations Manager OR Business Operations OR Strategy Analyst",
+    "Business Analyst OR Process Analyst OR Business Operations OR Strategy Analyst OR \"Strategic Communications\"",
     "Customer Experience OR Customer Success Manager OR Product Manager OR Product Owner OR Data Analyst OR BI Analyst",
 ]
 

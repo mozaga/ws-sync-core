@@ -15,7 +15,13 @@ import logging
 from datetime import datetime
 from fetchers.base import make_request
 from database import generate_job_hash, is_job_seen
-from config import TARGET_ROLE_PATTERNS
+from config import (
+    TARGET_ROLE_PATTERNS,
+    QUALIFICATION_TITLE_ANCHORS,
+    PROFESSIONAL_ROLE_NOUNS,
+    DISQUALIFIED_ROLE_PATTERNS,
+    SALES_DISQUALIFIERS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +34,9 @@ BIZ_FEEDS = [
 ]
 
 _TARGET_COMPILED = [re.compile(p, re.IGNORECASE) for p in TARGET_ROLE_PATTERNS]
+_ANCHOR_COMPILED = [re.compile(p, re.IGNORECASE) for p in QUALIFICATION_TITLE_ANCHORS]
+_PROF_COMPILED = [re.compile(p, re.IGNORECASE) for p in PROFESSIONAL_ROLE_NOUNS]
+_DISQ_COMPILED = [re.compile(p, re.IGNORECASE) for p in DISQUALIFIED_ROLE_PATTERNS + SALES_DISQUALIFIERS]
 MAX_AGE_SECONDS = 48.0 * 3600.0
 
 
@@ -91,7 +100,12 @@ def _parse_biz_time(time_str: str) -> tuple:
 
 def _title_looks_relevant(title: str) -> bool:
     tl = (title or "").lower()
-    return any(p.search(tl) for p in _TARGET_COMPILED)
+    if any(p.search(tl) for p in _DISQ_COMPILED):
+        return False
+    if any(p.search(tl) for p in _TARGET_COMPILED):
+        return True
+    # Also enrich non-standard professional titles so matcher.py can run Qualification Rescue on full JD
+    return any(p.search(tl) for p in _PROF_COMPILED) and any(p.search(tl) for p in _ANCHOR_COMPILED)
 
 
 def _fetch_biz_detail_description(url: str) -> str:

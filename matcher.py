@@ -8,6 +8,7 @@ import time
 from datetime import datetime
 from config import (
     TARGET_ROLE_PATTERNS,
+    EXPLICIT_DEGREE_QUALIFICATION_KEYWORDS,
     QUALIFICATION_KEYWORDS,
     QUALIFICATION_TITLE_ANCHORS,
     PROFESSIONAL_ROLE_NOUNS,
@@ -81,22 +82,90 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         if re.search(pat, title_lower):
             return {"is_match": False, "disqualify_reason": f"Role is disqualified by seniority/starter level ({title})"}
 
-    # --- 1A. ROLE TITLE OR STRICT QUALIFICATION KEYWORD MATCH ---
+    # --- 1A. ROLE TITLE OR QUALIFICATION-FIRST MATCH ---
     matches_target_role = any(re.search(pat, title_lower) for pat in TARGET_ROLE_PATTERNS)
     matched_by_qualification = False
+    matched_qual_phrase = ""
 
     if not matches_target_role:
         has_prof_noun = any(re.search(pat, title_lower) for pat in PROFESSIONAL_ROLE_NOUNS)
         has_domain_anchor = any(re.search(pat, title_lower) for pat in QUALIFICATION_TITLE_ANCHORS)
-        if has_prof_noun and has_domain_anchor:
-            # Only rescue non-standard titles if the title is still in our functional domain
-            # AND the job explicitly asks for a Communications, Marketing, Media, Brand, or PR qualification
-            if any(re.search(q_pat, combined_text) for q_pat in QUALIFICATION_KEYWORDS):
-                matches_target_role = True
-                matched_by_qualification = True
+        if has_prof_noun:
+            # Tier 1 Qualification Rescue: If the description EXPLICITLY asks for the candidate's
+            # Strategic Communications / Communications / Marketing / PR / Media / Brand degree or NQF qualification,
+            # rescue ANY non-disqualified professional title (even completely bespoke corporate titles).
+            for q_pat in EXPLICIT_DEGREE_QUALIFICATION_KEYWORDS:
+                qm = re.search(q_pat, desc_lower)
+                if qm:
+                    matches_target_role = True
+                    matched_by_qualification = True
+                    matched_qual_phrase = qm.group(0)
+                    break
+
+            # Tier 2 Qualification Rescue: For broader discipline mentions (without the explicit word 'degree'),
+            # require a domain-relevant anchor word in the title so company blurbs never false-trigger.
+            if not matches_target_role and has_domain_anchor:
+                for q_pat in QUALIFICATION_KEYWORDS:
+                    qm = re.search(q_pat, combined_text)
+                    if qm:
+                        matches_target_role = True
+                        matched_by_qualification = True
+                        matched_qual_phrase = qm.group(0)
+                        break
 
     if not matches_target_role:
         return {"is_match": False, "disqualify_reason": "Title and description do not match target roles or qualifications"}
+
+    # --- 1A-OPS. HARD FILTER: GENERIC OPERATIONS QUALIFICATION GATE ---
+    # Generic titles like "Operations Manager", "Operations Coordinator", "Operations Lead" are heavily
+    # overloaded in South Africa (trucking, cleaning, security, hotels, warehouses, malls, churches, HR).
+    # Explicitly commercial/digital/strategy ops titles pass directly; bare generic "Operations" titles
+    # MUST NOT belong to physical/industrial/facility/logistics/hospitality/HR industries AND MUST show
+    # positive commercial/analytics/strategy/digital/marketing/CX proof in the description.
+    is_ops_title = bool(re.search(r"\boperations\b", title_lower))
+    has_explicit_target_ops_scope = bool(
+        re.search(
+            r"\b(?:business|bizops|strategy|strategic|marketing|marops|revenue|revops|commercial|digital|e-?commerce|customer|client|product|content|campaign|brand|media|growth|partner|platform|marketplace)\s*(?:&|and)?\s*operations\b",
+            title_lower,
+        )
+    )
+    if is_ops_title and not has_explicit_target_ops_scope:
+        NON_FIT_OPS_SIGNALS = [
+            "transport", "transportation", "logistics", "freight", "fleet", "truck", "haulage",
+            "courier", "warehouse", "forklift", "dispatch", "cold chain", "multiload", "loads",
+            "cleaning", "hygiene", "pest control", "security", "psira", "guarding",
+            "hotel", "lodge", "hospitality", "restaurant", "qsr", "franchise", "kitchen", "catering",
+            "dispensary", "pharmacy", "clinic", "hospital", "medical aid",
+            "property", "shopping centre", "shopping center", "mall", "tenants", "lease", "facilities",
+            "construction", "plant", "factory", "manufacturing", "production line", "mining", "quarry",
+            "machinery", "sheq", "ohs", "health and safety", "iso 9001", "customs", "clearing and forwarding",
+            "import/export", "church", "pastor", "ministry", "payroll", "ccma", "bcea", "hris",
+            "human resources", "retail store", "store manager", "stocktake", "commodities",
+            "farming", "agriculture", "abattoir", "panel beating", "automotive workshop", "sandvik",
+            "econo foods", "frozen foods", "butchery", "bakery",
+        ]
+        ops_comp_desc = f"{comp_lower} {desc_lower[:1500]}"
+        for bad_sig in NON_FIT_OPS_SIGNALS:
+            if re.search(r"\b" + re.escape(bad_sig) + r"\b", ops_comp_desc):
+                return {
+                    "is_match": False,
+                    "disqualify_reason": f"Disqualified: Non-fit physical/industrial/facility Operations role ('{bad_sig}')",
+                }
+
+        POSITIVE_COMMERCIAL_OPS_SIGNALS = [
+            "business operations", "commercial", "strategy", "analytics", "power bi", "sql",
+            "google analytics", "dashboard", "kpi", "data analysis", "customer journey",
+            "customer experience", "crm", "marketing", "digital", "campaigns", "communications",
+            "process improvement", "process mapping", "cross-functional", "stakeholder",
+            "product", "growth", "e-commerce", "ecommerce", "saas", "fintech", "funnel",
+            "conversion", "insights", "market research", "revenue", "strategic communications",
+        ]
+        pos_hits = sum(1 for sig in POSITIVE_COMMERCIAL_OPS_SIGNALS if sig in desc_lower)
+        if pos_hits < 2:
+            return {
+                "is_match": False,
+                "disqualify_reason": "Disqualified: Generic Operations title lacks commercial/strategy/analytics/digital scope in description",
+            }
 
     if any(starter in desc_lower[:600] for starter in ["graduate programme", "graduate program", "traineeship program", "internship program", "no experience required"]):
         return {"is_match": False, "disqualify_reason": "Disqualified: Starter / Internship / Graduate programme detected in description"}
@@ -289,7 +358,8 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         talking_points.append("Directly leverages your SQL, Power BI, Google Analytics, and market research skillset.")
     elif matched_by_qualification:
         score += 15
-        talking_points.append("🎯 Qualification & Skillset Match: Bespoke role title that specifically seeks your Strategic Communications degree and analytics/growth capabilities.")
+        qual_note = f" ('{matched_qual_phrase}')" if matched_qual_phrase else ""
+        talking_points.append(f"🎓 Direct Qualification Match: Non-standard title explicitly seeking your credentials{qual_note}.")
 
     # Location bonus
     if is_sa_local:

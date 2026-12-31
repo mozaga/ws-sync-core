@@ -39,29 +39,32 @@ INDEED_SA_SNIPER_QUERIES = [
     "Marketing OR Brand OR Digital Marketing",
     "Communications OR Content OR Social Media OR CRM",
     "Business Analyst OR Process Analyst OR Commercial Analyst OR Strategy",
-    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Business Operations OR Commercial Operations OR Marketing Operations OR Customer Operations",
     "Customer Experience OR Customer Success OR Customer Service Manager",
     "Product Manager OR Product Owner OR Data Analyst OR Business Intelligence OR Market Research",
 ]
 
-# Phase 2: Broad 48-Hour Gauteng Deep Pass (replaces overly-narrow quoted phrases that missed postings)
+# Phase 2: Broad 48-Hour Gauteng Deep Pass (includes Qualification-First full-text queries
+# to surface non-standard titles requiring Strategic Communications, Marketing, PR, or Media degrees)
 INDEED_SA_DEEP_QUERIES = [
     "Marketing",
     "Brand",
     "Communications",
     "Digital Marketing OR Social Media OR Content OR CRM OR Campaign",
     "Business Analyst OR Process Analyst OR Commercial Analyst",
-    "Operations Manager OR Operations Specialist OR Business Operations",
+    "Business Operations OR Commercial Operations OR Marketing Operations OR Customer Operations",
     "Customer Experience OR Customer Success OR Client Success OR Customer Service Manager",
     "Product Manager OR Product Owner OR Product Specialist OR Product Marketing",
     "Data Analyst OR Business Intelligence OR Analytics OR Market Research OR Insights",
     "Strategy OR Transformation OR Change Management OR Growth",
+    "\"Strategic Communications\" OR \"Communications degree\" OR \"BCom Marketing\" OR \"BA Communications\" OR \"Public Relations\"",
+    "\"Corporate Affairs\" OR \"Public Affairs\" OR \"Stakeholder Engagement\" OR \"Reputation\" OR \"Sponsorships\" OR \"Partnerships\"",
 ]
 
 # Phase 3: 100% Remote South Africa Pass (captures 'Home Based' / Remote SA roles outside Gauteng coordinates)
 INDEED_SA_REMOTE_QUERIES = [
-    "Marketing OR Brand OR Digital Marketing OR Communications OR Content OR CRM",
-    "Business Analyst OR Operations OR Strategy OR Customer Experience OR Product OR Data Analyst OR Business Intelligence",
+    "Marketing OR Brand OR Digital Marketing OR Communications OR Content OR CRM OR \"Strategic Communications\"",
+    "Business Analyst OR Business Operations OR Strategy OR Customer Experience OR Product OR Data Analyst OR Business Intelligence",
 ]
 
 GRAPHQL_TEMPLATE = """

@@ -17,11 +17,13 @@ logger = logging.getLogger(__name__)
 
 MYJOBMAG_GAUTENG_QUERIES = [
     "Business Analyst",
-    "Operations Manager",
+    "Business Operations",
     "Marketing Manager",
     "Brand Manager",
     "Digital Marketing",
     "Communications",
+    "Corporate Affairs",
+    "Stakeholder Engagement",
     "Customer Experience",
     "Product Manager",
     "Product Owner",

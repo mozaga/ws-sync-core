@@ -27,11 +27,21 @@ from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from fetchers.base import make_request, fetch_json, parse_to_epoch, DEFAULT_HEADERS
 from database import generate_job_hash, is_job_seen
-from config import TARGET_ROLE_PATTERNS, SA_LOCATION_KEYWORDS
+from config import (
+    TARGET_ROLE_PATTERNS,
+    QUALIFICATION_TITLE_ANCHORS,
+    PROFESSIONAL_ROLE_NOUNS,
+    DISQUALIFIED_ROLE_PATTERNS,
+    SALES_DISQUALIFIERS,
+    SA_LOCATION_KEYWORDS,
+)
 
 logger = logging.getLogger(__name__)
 
 _TARGET_COMPILED = [re.compile(p, re.IGNORECASE) for p in TARGET_ROLE_PATTERNS]
+_ANCHOR_COMPILED = [re.compile(p, re.IGNORECASE) for p in QUALIFICATION_TITLE_ANCHORS]
+_PROF_COMPILED = [re.compile(p, re.IGNORECASE) for p in PROFESSIONAL_ROLE_NOUNS]
+_DISQ_COMPILED = [re.compile(p, re.IGNORECASE) for p in DISQUALIFIED_ROLE_PATTERNS + SALES_DISQUALIFIERS]
 MAX_AGE_SECONDS = 48.0 * 3600.0
 
 # 1. Verified SAP SuccessFactors RMK Portals (Direct company-owned domains, sorted newest-first)
@@ -113,7 +123,12 @@ def _clean_text(raw: str) -> str:
 
 def _title_looks_relevant(title: str) -> bool:
     tl = (title or "").lower()
-    return any(p.search(tl) for p in _TARGET_COMPILED)
+    if any(p.search(tl) for p in _DISQ_COMPILED):
+        return False
+    if any(p.search(tl) for p in _TARGET_COMPILED):
+        return True
+    # Enrich non-standard professional titles so matcher.py can evaluate Qualification Rescue on full JD
+    return any(p.search(tl) for p in _PROF_COMPILED) and any(p.search(tl) for p in _ANCHOR_COMPILED)
 
 
 def _location_matches_sa_target(loc: str) -> bool:
