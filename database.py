@@ -122,6 +122,7 @@ def normalize_company_and_title(company: str, title: str) -> tuple[str, str]:
     (LinkedIn, Indeed, PNet, CareerJunction, MyJobMag, Bizcommunity) so the same job is never sent twice.
     """
     comp = _strip_accents((company or "").strip().lower())
+    comp = re.sub(r"\(\s*linkedin\s+post\s*\)", " ", comp)
     comp = re.sub(
         r"\b(?:the|pty|ltd|inc|llc|plc|corp|corporation|limited|group|holdings|bank|financial|services"
         r"|insurance|insure|health|life|stores|retail|lifestyle|technologies|technology|solutions"
