@@ -420,6 +420,42 @@ def run_tests():
             "description": "Lead business transformation initiatives. PMP or PRINCE2 certification in Project Management required. 3-5 years experience.",
             "expect_match": False,
             "disqualify_keyword": "certification"
+        },
+        {
+            "name": "Disqualification Case 22: IT Role in Title (Business Analyst (IT) @ Kaelo)",
+            "title": "Business Analyst (IT)",
+            "company": "Kaelo",
+            "location": "Sandton, Gauteng, South Africa",
+            "description": "Department: IT / Business Solutions. Bridge the gap between business stakeholders and technical delivery teams.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 23: ICT / Support Desk / Cloud / Software Role",
+            "title": "ICT Operations Manager",
+            "company": "Enterprise Corp",
+            "location": "Johannesburg, Gauteng, South Africa",
+            "description": "Oversee ICT operations, network infrastructure, and stakeholder SLA reporting. 3-5 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 24: IT Degree Required (Not Bypassed by 'Business Stakeholders' in Next Sentence)",
+            "title": "Operations Specialist",
+            "company": "Enterprise Corp",
+            "location": "Sandton, Gauteng, South Africa",
+            "description": "Requires a Bachelor's degree in Information Technology or IT qualification. You will partner with business stakeholders and senior management.",
+            "expect_match": False,
+            "disqualify_keyword": "qualification"
+        },
+        {
+            "name": "Disqualification Case 25: IT Certification Sought (ITIL / AWS Certified / CCNA)",
+            "title": "Service Delivery Manager",
+            "company": "Enterprise Corp",
+            "location": "Midrand, Gauteng, South Africa",
+            "description": "Manage enterprise service delivery SLAs and stakeholder reporting. ITIL v4 certification required. 3-5 years experience.",
+            "expect_match": False,
+            "disqualify_keyword": "certification"
         }
     ]
 
@@ -521,7 +557,20 @@ def run_tests():
     assert are_same_job("MACH10", "Service Operations Lead (Remote, South Africa)", "MACH10 Automotive", "Service Operations Lead")
     assert are_same_job("FirstRand", "Marketing Manager", "RMB - Rand Merchant Bank", "Marketing Manager (JHB)")
     assert are_same_job("PayInc", "Business Analyst - (847)", "PayInc", "Business Analyst")
-    print("✅ Cross-platform & fuzzy within-sweep deduplication verified!")
+    # Verify Path C direct corporate portal <-> job board cross-source deduplication
+    assert are_same_job("FirstRand / FNB / RMB", "Manager: Brand Strategy - Sandton", "FNB South Africa", "Brand Strategy Manager")
+    assert are_same_job("Standard Bank Group", "Customer Experience Manager (JHB North)", "Standard Bank", "Customer Experience Manager")
+    assert are_same_job("Aspen Pharma Group", "Brand Manager – Consumer FMCG (JHB North)", "Aspen Pharma Group", "Brand Manager – Consumer FMCG")
+    assert are_same_job("Nestle", "Digital Marketing Specialist - Hybrid", "Nestlé South Africa", "Specialist: Digital Marketing")
+    assert are_same_job("Takealotcom", "Product Operations Manager", "Takealot.com", "Product Operations Manager (Remote - South Africa)")
+    assert are_same_job("EY South Africa", "Strategy Analyst - JR10452", "Ernst & Young", "Strategy Analyst")
+    assert are_same_job("AB InBev / SAB", "Trade Marketing Manager", "South African Breweries", "Trade Marketing Manager | Johannesburg")
+    assert are_same_job("Pick n Pay", "Category Manager (Permanent)", "PnP", "Category Manager - Gauteng")
+    assert are_same_job("Relx / LexisNexis", "Product Marketing Manager", "LexisNexis South Africa", "Product Marketing Manager")
+    assert are_same_job("Lula (Lulalend)", "Growth Marketing Manager", "Lulalend", "Growth Marketing Manager")
+    # Short company alias safety: 'EY' must NEVER falsely collide with 'Keycom'
+    assert not are_same_job("EY", "Marketing Manager", "Keycom Holdings", "Marketing Manager")
+    print("✅ Cross-platform & Path C direct-portal deduplication verified!")
 
     # Verify Path C direct corporate & SA niche parsers (Bizcommunity, Simplify.hr, SA Enterprises)
     from fetchers.bizcommunity import _parse_biz_time

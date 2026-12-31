@@ -86,21 +86,38 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
 
     logger.info(f"Retrieved {len(all_jobs)} total live items across all feeds.")
 
-    # 4. Filter and Score (with within-sweep cross-board deduplication)
+    # Prioritize direct corporate career portals over job-board aggregators so when the same
+    # role appears on both a company's direct ATS and LinkedIn/Indeed/PNet in the same sweep,
+    # the direct employer apply link wins and the syndicated repost is deduplicated away.
+    def _source_priority(job: dict) -> int:
+        src = (job.get("source") or "").lower()
+        if src.startswith(("direct:", "greenhouse:", "lever:", "ashby:")) or src == "simplifysa":
+            return 0
+        if src == "bizcommunity":
+            return 1
+        return 2
+
+    all_jobs.sort(key=_source_priority)
+
+    # 4. Filter and Score (with within-sweep cross-board & URL deduplication)
     newly_qualified_jobs = []
     seen_in_this_sweep = set()
+    seen_urls_in_this_sweep = set()
     seen_pairs_in_this_sweep = []
 
     for job in all_jobs:
         job_id = job["id"]
         j_comp = job.get("company", "")
         j_title = job.get("title", "")
+        j_url_key = (job.get("url") or "").split("?")[0].rstrip("/").lower()
 
-        if job_id in seen_in_this_sweep:
+        if job_id in seen_in_this_sweep or (j_url_key and j_url_key in seen_urls_in_this_sweep):
             continue
         if any(are_same_job(j_comp, j_title, sc, st, b_notified=True) for sc, st in seen_pairs_in_this_sweep):
             continue
         seen_in_this_sweep.add(job_id)
+        if j_url_key:
+            seen_urls_in_this_sweep.add(j_url_key)
 
         # Skip if already evaluated/notified in previous sweeps (even across different job boards)
         if is_job_seen(job_id, j_comp, j_title):

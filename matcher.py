@@ -124,17 +124,26 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
                 }
 
     # --- 1D. HARD FILTER: TECHNICAL & RIGID QUALIFICATION DISQUALIFIER ---
-    # Reject roles demanding Computer Science, Software Engineering, Engineering, Quantitative, or CA(SA)/CFA degrees
-    # unless Communications, Marketing, Business, or Commerce (BCom) is explicitly listed alongside it as an accepted alternative degree.
+    # Reject roles demanding Computer Science, Software Engineering, IT/Informatics, Engineering,
+    # Quantitative, or CA(SA)/CFA degrees unless Communications, Marketing, BCom, or a Business degree
+    # is explicitly listed in the SAME sentence/clause as an accepted alternative degree.
     for deg_pat in RIGID_DEGREE_DISQUALIFIERS:
         for match_deg in re.finditer(deg_pat, desc_lower):
             matched_term = match_deg.group(0)
-            window = desc_lower[max(0, match_deg.start() - 100) : min(len(desc_lower), match_deg.end() + 100)]
-            is_strictly_mandatory = any(w in window for w in ["mandatory", "must have a degree in computer", "strictly", "only"])
+            # Restrict alternative-degree check to the same sentence/clause so words like
+            # "business stakeholders" or "management team" in neighboring sentences never bypass IT degree blocks
+            raw_left = desc_lower[max(0, match_deg.start() - 90) : match_deg.start()]
+            raw_right = desc_lower[match_deg.end() : min(len(desc_lower), match_deg.end() + 90)]
+            left_clause = re.split(r"(?:\.\s+|;\s*|\n)", raw_left)[-1]
+            right_clause = re.split(r"(?:\.\s+|;\s*|\n)", raw_right)[0]
+            clause = f"{left_clause} {matched_term} {right_clause}"
+            is_strictly_mandatory = any(
+                w in clause for w in ["mandatory", "must have a degree in computer", "must have an it", "strictly", "only"]
+            )
             allows_comms_mktg_or_bcom = bool(
                 re.search(
-                    r"\b(?:communications?|marketing|media|brand|public relations|business|commerce|b\.?com|commercial|management|social science|humanities|arts)\b",
-                    window,
+                    r"\b(?:communications?|marketing|media|brand|public relations|commerce|b\.?com|commercial|business\s+(?:administration|management|science|studies|degree)|business(?=\s*[,/]|\s+or\b)|humanities|social\s+sciences?|arts)\b",
+                    clause,
                 )
             )
             if is_strictly_mandatory or not allows_comms_mktg_or_bcom:

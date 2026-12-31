@@ -5,6 +5,7 @@ SQLite Database manager for tracking seen jobs and preventing duplicate alerts.
 import sqlite3
 import hashlib
 import re
+import unicodedata
 from datetime import datetime
 from config import DB_PATH
 
@@ -41,63 +42,157 @@ COMPANY_ALIASES = {
     "tfg": "tfg",
     "first national bank": "fnb",
     "firstrand": "fnb",
+    "fnb": "fnb",
     "rmb": "fnb",
     "rand merchant": "fnb",
+    "wesbank": "fnb",
     "pricewaterhousecoopers": "pwc",
+    "pwc": "pwc",
+    "ernst young": "ey",
+    "ernst and young": "ey",
+    "ey": "ey",
     "takealot com": "takealot",
+    "takealotcom": "takealot",
+    "takealotgroup": "takealot",
+    "takealot": "takealot",
+    "mr price": "mrprice",
+    "mrprice": "mrprice",
+    "mrp": "mrprice",
+    "pick n pay": "picknpay",
+    "pick pay": "picknpay",
+    "picknpay": "picknpay",
+    "pnp": "picknpay",
+    "ab inbev": "abinbev",
+    "abinbev": "abinbev",
+    "south african breweries": "abinbev",
+    "anheuser busch": "abinbev",
+    "sab": "abinbev",
+    "lexisnexis": "relx",
+    "lexis nexis": "relx",
+    "relx": "relx",
+    "lulalend": "lula",
+    "lula": "lula",
+    "dynamic visual": "dvt",
+    "dvt": "dvt",
+    "standard bank": "standardbank",
+    "standardbank": "standardbank",
+    "sbsa": "standardbank",
+    "old mutual": "oldmutual",
+    "oldmutual": "oldmutual",
+    "tiger brands": "tigerbrands",
+    "tigerbrands": "tigerbrands",
+    "virgin active": "virginactive",
+    "virginactive": "virginactive",
+    "hollywood sportsbook": "hollywoodbets",
+    "hollywoodbets": "hollywoodbets",
+    "discovery": "discovery",
+    "nedbank": "nedbank",
+    "absa": "absa",
+    "capitec": "capitec",
+    "sanlam": "sanlam",
+    "outsurance": "outsurance",
+    "kaelo": "kaelo",
+    "nestle": "nestle",
     "yum brands": "kfc",
+    "kfc": "kfc",
+    "nando s": "nandos",
+    "nandos": "nandos",
 }
+
+_LOC_TAG_WORDS = (
+    r"jhb(?:\s+(?:north|south|east|west|cbd|central|east\s+rand|west\s+rand|northern\s+suburbs|southern\s+suburbs))?"
+    r"|johannesburg(?:\s+(?:north|south|east|west|cbd))?"
+    r"|sandton|pretoria|tshwane|centurion|midrand|rosebank|bryanston|randburg|fourways|woodmead"
+    r"|gauteng|gp|south\s+africa|za|rsa|emea|africa"
+    r"|onsite|on[\s-]site|hybrid|remote|permanent|full[\s-]time|ft|ee|aa|ee/aa"
+)
+
+
+def _strip_accents(text: str) -> str:
+    if not text:
+        return ""
+    norm = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in norm if not unicodedata.combining(ch))
 
 
 def normalize_company_and_title(company: str, title: str) -> tuple[str, str]:
     """
-    Normalizes company and title across job boards so the same job posted on
-    LinkedIn, Indeed, PNet, CareerJunction, or Greenhouse is never sent twice.
-    Example: 'TFG (The Foschini Group)' / 'The Foschini Group' / 'TFG' -> 'tfg'
-             'BET SOFTWARE' / 'BETSoftware' -> matched via spaceless comparison
-             'Senior Project Manager - (847)' / 'Senior Project Manager' -> matched
+    Normalizes company and title across direct corporate ATS portals (Workday, SuccessFactors,
+    Oracle HCM, SmartRecruiters, Greenhouse, Ashby, Breezy, Recruitee, Simplify.hr) and job boards
+    (LinkedIn, Indeed, PNet, CareerJunction, MyJobMag, Bizcommunity) so the same job is never sent twice.
     """
-    comp = (company or "").strip().lower()
+    comp = _strip_accents((company or "").strip().lower())
     comp = re.sub(
-        r"\b(?:the|pty|ltd|inc|llc|plc|corp|corporation|limited|group|holdings|bank|financial|services|careers|africa|sa|south africa)\b\.?",
+        r"\b(?:the|pty|ltd|inc|llc|plc|corp|corporation|limited|group|holdings|bank|financial|services"
+        r"|insurance|insure|health|life|stores|retail|lifestyle|technologies|technology|solutions"
+        r"|global|international|medical\s+scheme|careers|southern\s+africa|south\s+africa|africa|sa|za)\b\.?",
         " ",
         comp,
     )
     comp = re.sub(r"[^a-z0-9]+", " ", comp).strip()
     for alias_key, canonical in COMPANY_ALIASES.items():
-        if alias_key in comp.split() or alias_key in comp:
+        if re.search(r"\b" + re.escape(alias_key) + r"\b", comp):
             comp = canonical
             break
 
-    ttl = (title or "").strip().lower()
-    # Strip board-specific reference codes, location tags, and work-mode suffixes before comparing
-    ttl = re.sub(r"\b(?:ref\s*(?:no)?|job\s*number)\s*[:#-]?\s*[a-z0-9/-]+", " ", ttl)
-    ttl = re.sub(r"\bmmh\d+[-_]\d+\b", " ", ttl)
-    ttl = re.sub(r"\(\s*(?:\d+|jhb|johannesburg|sandton|pretoria|gauteng|south africa|onsite|hybrid|remote(?:[^)]*)?)\s*\)", " ", ttl)
+    ttl = _strip_accents((title or "").strip().lower())
+    # Strip board/ATS-specific requisition numbers, job numbers, and ref codes
+    ttl = re.sub(r"\b(?:ref\s*(?:no)?|job\s*(?:number|id|ref)|req(?:uisition)?\s*(?:id|no|#)?)\s*[:#-]?\s*[a-z0-9/-]+", " ", ttl)
+    ttl = re.sub(r"\b(?:mmh\d+[-_]\d+|jr\d{4,}|r-\d{4,}|req\d{4,})\b", " ", ttl)
+    # Strip parenthesized or bracketed ref codes, location tags, and work-mode suffixes:
+    # e.g. '(JHB North)', '(Sandton / Hybrid)', '(Remote - South Africa)', '(5745)', '(SB 50)', '[12345]'
+    ttl = re.sub(
+        r"[\(\[]\s*(?:[a-z]{0,3}\s*[-#]?\s*\d{2,}|(?:" + _LOC_TAG_WORDS + r")(?:\s*[/,\-–—&]\s*(?:" + _LOC_TAG_WORDS + r"))*)\s*[\)\]]",
+        " ",
+        ttl,
+    )
+    # Strip trailing dash/pipe/comma location, work-mode, or numeric ref suffixes:
+    # e.g. 'Brand Manager - Sandton', 'Business Analyst | JHB North', 'Operations Manager - Hybrid'
+    for _ in range(2):
+        ttl = re.sub(
+            r"(?:\s*[-–—|,]\s*|\s+)(?:(?:" + _LOC_TAG_WORDS + r")|[a-z]{0,3}\d{4,}|\d{4,})\s*$",
+            " ",
+            ttl,
+        )
     ttl = re.sub(r"[^a-z0-9]+", " ", ttl).strip()
     return comp, ttl
 
 
 def are_same_job(comp_a: str, title_a: str, comp_b: str, title_b: str, b_notified: bool = False) -> bool:
     """
-    Returns True if two job postings represent the same underlying role across different
-    boards or slightly different company/title formatting (e.g. 'BET SOFTWARE' vs 'BETSoftware',
-    'MACH10' vs 'MACH10 Automotive').
+    Returns True if two job postings represent the same underlying role across direct
+    corporate portals and job boards (including company aliases, location/ref-code suffixes,
+    and corporate colon vs standard word order like 'Manager: Brand Strategy' vs 'Brand Strategy Manager').
     """
     ca, ta = normalize_company_and_title(comp_a, title_a)
     cb, tb = normalize_company_and_title(comp_b, title_b)
-    if not ta or not tb or ta != tb:
+    if not ta or not tb:
         return False
 
     ca_tight = ca.replace(" ", "")
     cb_tight = cb.replace(" ", "")
     comp_match = (
-        (ca == cb)
+        (ca == cb and bool(ca))
         or (ca_tight == cb_tight and bool(ca_tight))
-        or (bool(ca_tight) and bool(cb_tight) and (ca_tight in cb_tight or cb_tight in ca_tight))
+        or (
+            min(len(ca_tight), len(cb_tight)) >= 4
+            and (ca_tight in cb_tight or cb_tight in ca_tight)
+        )
     )
-    specific_notified_title = b_notified and len(ta.split()) >= 4
-    return comp_match or specific_notified_title
+
+    if ta == tb:
+        specific_notified_title = b_notified and len(ta.split()) >= 4
+        return comp_match or specific_notified_title
+
+    # For the SAME company, also treat identical word sets with different order as the same job
+    # e.g. 'Specialist: Digital Marketing' (direct corporate portal) vs 'Digital Marketing Specialist' (LinkedIn)
+    if comp_match:
+        toks_a = sorted(ta.split())
+        toks_b = sorted(tb.split())
+        if len(toks_a) >= 2 and toks_a == toks_b:
+            return True
+
+    return False
 
 
 def generate_job_hash(company: str, title: str, url: str = "") -> str:
@@ -157,7 +252,7 @@ def record_job(job: dict) -> bool:
     Inserts a newly discovered job. Returns True if successfully inserted,
     False if it was already in the database.
     """
-    if is_job_seen(job["id"]):
+    if is_job_seen(job["id"], job.get("company", ""), job.get("title", "")):
         return False
 
     conn = get_db_connection()
