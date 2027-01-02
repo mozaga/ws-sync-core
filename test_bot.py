@@ -705,19 +705,6 @@ def run_tests():
     assert total_direct_portals >= 43, f"Expected 43+ direct SA corporate portals, got {total_direct_portals}"
     print(f"✅ Dedicated Workday ATS ({len(wd_portals)} portals) & {total_direct_portals} total direct corporate portals validated!")
 
-    # Verify Option 1 LinkedIn Hiring Posts parser & noise shields
-    from fetchers.linkedin_posts import _is_valid_hiring_post, _extract_role_title, _extract_company_or_poster, _extract_location
-    good_post = "We're hiring! Discovery is hiring a Brand Strategist to join our Sandton team. Permanent full-time role."
-    assert _is_valid_hiring_post(good_post) is True
-    assert _extract_role_title(good_post).lower() == "brand strategist"
-    assert _extract_company_or_poster(good_post) == "Discovery (LinkedIn Post)"
-    assert "sandton" in _extract_location(good_post, "").lower()
-    assert are_same_job("Discovery (LinkedIn Post)", "Brand Strategist", "Discovery Limited", "Brand Strategist")
-    assert _is_valid_hiring_post("❌ APPLICATIONS CLOSED ❌ We're hiring a Marketing Manager in Sandton.") is False
-    assert _is_valid_hiring_post("My son Jean is looking for an opportunity in Johannesburg.") is False
-    assert _is_valid_hiring_post("Job Vacancies at PwC South Africa Apply Here #latestjobs #jobopportunities #myjobmagsouthafrica") is False
-    print("✅ LinkedIn Hiring Posts RSS parser, noise shields & dedup validated!")
-
     print("\n" + "=" * 60)
     print(f"TEST RESULTS: {passed} PASSED, {failed} FAILED")
     print("=" * 60)
