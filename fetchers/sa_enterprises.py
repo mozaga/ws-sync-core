@@ -1,7 +1,8 @@
 """
 Direct South African Enterprise Career Portal Fetcher.
-Polls 40+ major South African & Gauteng-hub corporate ATS portals directly at the source
+Polls 24 major South African & Gauteng-hub corporate ATS portals directly at the source
 — BEFORE vacancies finish syndicating to LinkedIn, Indeed, or PNet.
+(Workday CXS corporate portals run in their own dedicated first-class fetcher: fetchers/workday.py.)
 
 Supported Enterprise ATS Protocols (100% Python stdlib, zero API keys, zero CAPTCHAs):
   1. SAP SuccessFactors RMK  (Nedbank, Discovery, Capitec, Telkom, EY, Sappi, Mondi, BHP, Nestle)
@@ -9,23 +10,16 @@ Supported Enterprise ATS Protocols (100% Python stdlib, zero API keys, zero CAPT
   3. SmartRecruiters API     (Standard Bank Group, OUTsurance, Kaelo, Experian, SGS, Bosch, NielsenIQ, Sodexo, Eurofins)
   4. Breezy HR JSON API      (Mukuru, Lula / Lulalend)
   5. Recruitee JSON API      (DVT)
-  6. Workday CXS API         (FirstRand/FNB/RMB, Absa, Old Mutual, Sanlam/Santam/MiWay, Pick n Pay,
-                              Tiger Brands, PwC, Salesforce, Relx/LexisNexis, Citi, HP, Unilever,
-                              Mastercard, AB InBev/SAB, LSEG, Accenture, Novartis, Diageo)
 """
 
 import re
-import ssl
-import json
 import html
 import time
 import logging
 import urllib.parse
-import urllib.request
-import urllib.error
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from fetchers.base import make_request, fetch_json, parse_to_epoch, DEFAULT_HEADERS
+from fetchers.base import make_request, fetch_json, parse_to_epoch
 from database import generate_job_hash, is_job_seen
 from config import (
     TARGET_ROLE_PATTERNS,
@@ -86,28 +80,6 @@ BREEZY_PORTALS = [
 # 5. Verified Recruitee Public JSON Portals
 RECRUITEE_PORTALS = [
     ("DVT", "dvt"),
-]
-
-# 6. Verified Workday CXS Direct Corporate Portals (Interleaved across clusters to avoid burst 429s)
-WORKDAY_PORTALS = [
-    ("Tiger Brands", "tigerbrands.wd103.myworkdayjobs.com", "tigerbrands", "TigerBrands", ""),
-    ("Salesforce", "salesforce.wd12.myworkdayjobs.com", "salesforce", "External_Career_Site", "South Africa"),
-    ("FirstRand / FNB / RMB", "firstrand.wd3.myworkdayjobs.com", "firstrand", "FRB", ""),
-    ("Citi", "citi.wd5.myworkdayjobs.com", "citi", "2", "South Africa"),
-    ("Mastercard", "mastercard.wd1.myworkdayjobs.com", "mastercard", "CorporateCareers", "South Africa"),
-    ("Absa", "absa.wd3.myworkdayjobs.com", "absa", "ABSAcareersite", "South Africa"),
-    ("HP", "hp.wd5.myworkdayjobs.com", "hp", "ExternalCareerSite", "South Africa"),
-    ("AB InBev / SAB", "abinbev.wd1.myworkdayjobs.com", "abinbev", "ABI", "South Africa"),
-    ("Old Mutual", "oldmutual.wd3.myworkdayjobs.com", "oldmutual", "Old_Mutual_Careers", "South Africa"),
-    ("Sanlam", "sanlam.wd3.myworkdayjobs.com", "sanlam", "Sanlam", ""),
-    ("Pick n Pay", "picknpay.wd3.myworkdayjobs.com", "picknpay", "PNP_Careers", ""),
-    ("PwC", "pwc.wd3.myworkdayjobs.com", "pwc", "Global_Experienced_Careers", "South Africa"),
-    ("Relx / LexisNexis", "relx.wd3.myworkdayjobs.com", "relx", "relx", "South Africa"),
-    ("Unilever", "unilever.wd3.myworkdayjobs.com", "unilever", "Unilever_Experienced_Professionals", "South Africa"),
-    ("LSEG", "lseg.wd3.myworkdayjobs.com", "lseg", "Careers", "South Africa"),
-    ("Accenture", "accenture.wd3.myworkdayjobs.com", "accenture", "AccentureCareers", "South Africa"),
-    ("Novartis", "novartis.wd3.myworkdayjobs.com", "novartis", "Novartis_Careers", "South Africa"),
-    ("Diageo", "diageo.wd3.myworkdayjobs.com", "diageo", "Diageo_Careers", "South Africa"),
 ]
 
 
@@ -508,137 +480,17 @@ def _fetch_recruitee_portal(company: str, slug: str) -> list:
     return jobs
 
 
-# =====================================================================
-# 6. WORKDAY CXS DIRECT CORPORATE PORTAL DRIVER (POLITELY PACED)
-# =====================================================================
-def _workday_post_json(url: str, host: str, site: str, payload: dict, timeout: int = 7):
-    """Executes a Workday CXS POST request with Origin/Referer. Returns (data, status_code)."""
-    headers = DEFAULT_HEADERS.copy()
-    headers.update({
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "Origin": f"https://{host}",
-        "Referer": f"https://{host}/{site}",
-    })
-    data_bytes = json.dumps(payload).encode("utf-8")
-    ctx = ssl._create_unverified_context()
-
-    req = urllib.request.Request(url, data=data_bytes, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-            return json.loads(resp.read().decode("utf-8", errors="replace")), 200
-    except urllib.error.HTTPError as e:
-        return None, e.code
-    except Exception:
-        return None, 0
-
-
-def _fetch_all_workday_portals() -> list:
-    """
-    Polls all verified Workday CXS corporate portals sequentially with polite spacing
-    across interleaved clusters (wd103/wd12/wd5/wd1/wd3) and per-cluster 429 circuit breaking
-    so total runtime stays crisp (~10-15s) even if one Workday cluster temporarily throttles.
-    """
-    jobs = []
-    now = time.time()
-    ok_count = 0
-    cluster_429_counts = {}
-
-    for company, host, tenant, site, search_text in WORKDAY_PORTALS:
-        cluster_m = re.search(r"\.(wd\d+)\.", host)
-        cluster = cluster_m.group(1) if cluster_m else host
-        if cluster_429_counts.get(cluster, 0) >= 2:
-            continue
-
-        cxs_url = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
-        payload = {
-            "appliedFacets": {},
-            "limit": 20,
-            "offset": 0,
-            "searchText": search_text,
-        }
-        data, status = _workday_post_json(cxs_url, host, site, payload, timeout=7)
-        if status == 429:
-            cluster_429_counts[cluster] = cluster_429_counts.get(cluster, 0) + 1
-            time.sleep(0.4)
-            continue
-        if not data or "jobPostings" not in data:
-            time.sleep(0.3)
-            continue
-
-        cluster_429_counts[cluster] = 0
-        ok_count += 1
-        detail_fetches = 0
-
-        for item in data.get("jobPostings", []):
-            title = (item.get("title") or "").strip()
-            ext_path = (item.get("externalPath") or "").strip()
-            if not title or not ext_path:
-                continue
-
-            posted_on = item.get("postedOn") or ""
-            published_at, is_coarse = _parse_coarse_date(posted_on)
-            if (now - published_at) > MAX_AGE_SECONDS:
-                continue
-
-            loc_text = (item.get("locationsText") or "").strip()
-            if not loc_text:
-                loc_text = "South Africa"
-            elif "south africa" not in loc_text.lower() and not any(k in loc_text.lower() for k in ("remote", "locations")):
-                loc_text = f"{loc_text}, South Africa"
-
-            if not _location_matches_sa_target(loc_text):
-                continue
-
-            job_url = f"https://{host}/{site}{ext_path}"
-            job_id = generate_job_hash(company, title, job_url)
-            published_at = _apply_radar_first_seen(published_at, is_coarse, job_id, company, title)
-
-            description = ""
-            if detail_fetches < 3 and _title_looks_relevant(title) and not is_job_seen(job_id, company, title):
-                det_url = f"https://{host}/wday/cxs/{tenant}/{site}{ext_path}"
-                det = fetch_json(det_url, headers={"Origin": f"https://{host}", "Referer": job_url}, timeout=7)
-                detail_fetches += 1
-                if det:
-                    info = det.get("jobPostingInfo") or {}
-                    description = _clean_text(info.get("jobDescription") or "")[:5500]
-                    # Workday detail page often gives exact primary location when card says '2 Locations'
-                    det_loc = (info.get("location") or "").strip()
-                    if det_loc and ("locations" in loc_text.lower() or loc_text == "South Africa"):
-                        loc_text = f"{det_loc}, South Africa" if "south africa" not in det_loc.lower() else det_loc
-
-            jobs.append({
-                "id": job_id,
-                "company": company,
-                "title": title,
-                "location": loc_text,
-                "url": job_url,
-                "description": description,
-                "published_at": published_at,
-                "source": f"direct:{company}",
-            })
-
-        # Polite spacing between Workday tenants
-        time.sleep(0.4)
-
-    logger.info(f"SA Direct Workday: polled {ok_count}/{len(WORKDAY_PORTALS)} portals cleanly ({len(jobs)} fresh jobs).")
-    return jobs
-
-
 def fetch_sa_enterprise_jobs() -> list:
     """
-    Master orchestrator for direct SA corporate career portal polling.
-    Runs all non-Workday corporate ATS portals concurrently while polling Workday
-    portals politely in parallel so total runtime stays ~15-20s.
+    Master orchestrator for direct SA corporate career portal polling (SuccessFactors RMK,
+    Oracle Cloud HCM, SmartRecruiters, Breezy HR, Recruitee).
+    Workday CXS runs in its own dedicated parallel worker via fetchers/workday.py.
     """
     all_jobs = []
     seen_ids = set()
 
     with ThreadPoolExecutor(max_workers=10) as executor:
         futures = []
-
-        # Launch politely paced Workday worker in parallel with all fast REST/RMK portals
-        futures.append(executor.submit(_fetch_all_workday_portals))
 
         for company, base_url, loc_search in SF_RMK_PORTALS:
             futures.append(executor.submit(_fetch_sf_rmk_portal, company, base_url, loc_search))
@@ -667,7 +519,6 @@ def fetch_sa_enterprise_jobs() -> list:
         + len(SMARTRECRUITERS_PORTALS)
         + len(BREEZY_PORTALS)
         + len(RECRUITEE_PORTALS)
-        + len(WORKDAY_PORTALS)
     )
-    logger.info(f"SA Direct Enterprise Portals ({total_portals} companies): retrieved {len(all_jobs)} fresh (<48h) Gauteng/Remote jobs.")
+    logger.info(f"SA Direct Enterprise Portals ({total_portals} non-Workday companies): retrieved {len(all_jobs)} fresh (<48h) Gauteng/Remote jobs.")
     return all_jobs

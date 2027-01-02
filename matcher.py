@@ -235,6 +235,7 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
     # must ONLY be checked in the COMPANY NAME so normal in-house job descriptions saying
     # "we are looking for a talented specialist" or "our talent acquisition team will contact you" are never falsely rejected!
     COMPANY_ONLY_AGENCY_TERMS = {
+        "agency",
         "talent",
         "recruit",
         "cruit",
@@ -243,11 +244,15 @@ def evaluate_job(title: str, company: str, location: str, description: str = "",
         "resourcing",
         "staffing",
         "outsourcing",
+        "outsource",
         "consulting agency",
         "search group",
     }
+    EXACT_AGENCY_COMPANIES = {"somewhere", "somewhere.com", "ourassistants"}
+    if comp_lower in EXACT_AGENCY_COMPANIES:
+        return {"is_match": False, "disqualify_reason": f"Disqualified: Staffing/outsourcing agency company ('{company}')"}
     for agency_term in AGENCY_DISQUALIFIERS:
-        if agency_term in comp_lower:
+        if agency_term in comp_lower or agency_term in title_lower:
             return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}
         if agency_term not in COMPANY_ONLY_AGENCY_TERMS and agency_term in desc_lower[:600]:
             return {"is_match": False, "disqualify_reason": f"Disqualified: Agency or client-servicing company detected ('{agency_term}')"}

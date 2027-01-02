@@ -97,6 +97,9 @@ COMPANY_ALIASES = {
     "kfc": "kfc",
     "nando s": "nandos",
     "nandos": "nandos",
+    "ntt data": "nttdata",
+    "dimension data": "nttdata",
+    "visa": "visa",
 }
 
 _LOC_TAG_WORDS = (

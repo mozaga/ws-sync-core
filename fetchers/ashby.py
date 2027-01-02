@@ -17,6 +17,7 @@ def fetch_ashby_jobs(board_name: str) -> list:
     if not data or "jobs" not in data:
         return []
 
+    SA_ASHBY_BOARDS = {"ozow"}
     jobs = []
     for item in data.get("jobs", []):
         if not item.get("isListed", True):
@@ -25,8 +26,13 @@ def fetch_ashby_jobs(board_name: str) -> list:
         title = item.get("title", "")
         job_url = item.get("jobUrl") or item.get("applyUrl", "")
         location = item.get("location", "Remote")
-        if item.get("isRemote") and "remote" not in location.lower():
-            location = f"{location} (Remote)"
+        if item.get("isRemote"):
+            if board_name.lower() in SA_ASHBY_BOARDS:
+                location = "Remote, South Africa"
+            elif "remote" not in location.lower():
+                location = f"{location} (Remote)"
+        elif board_name.lower() in SA_ASHBY_BOARDS and "south africa" not in location.lower():
+            location = f"{location}, South Africa"
 
         emp_type = item.get("employmentType", "")
         desc = item.get("descriptionPlain") or item.get("descriptionHtml", "")

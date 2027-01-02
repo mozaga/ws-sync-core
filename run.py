@@ -15,6 +15,7 @@ from notifier import send_digest_alert
 from fetchers.greenhouse import fetch_greenhouse_jobs
 from fetchers.lever import fetch_lever_jobs
 from fetchers.ashby import fetch_ashby_jobs
+from fetchers.workday import fetch_workday_jobs
 from fetchers.linkedin_sa import fetch_linkedin_sa_jobs
 from fetchers.indeed_sa import fetch_indeed_sa_jobs
 from fetchers.pnet import fetch_pnet_jobs
@@ -67,6 +68,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
             tasks.append(executor.submit(fetch_lever_jobs, comp))
         for board in TARGET_BOARDS.get("ashby", []):
             tasks.append(executor.submit(fetch_ashby_jobs, board))
+        tasks.append(executor.submit(fetch_workday_jobs))
 
         tasks.append(executor.submit(fetch_linkedin_sa_jobs))
         tasks.append(executor.submit(fetch_indeed_sa_jobs))
@@ -93,7 +95,7 @@ def run_single_scan(dry_run: bool = False, force_send: bool = False):
     # the direct employer apply link wins and the syndicated repost is deduplicated away.
     def _source_priority(job: dict) -> int:
         src = (job.get("source") or "").lower()
-        if src.startswith(("direct:", "greenhouse:", "lever:", "ashby:")) or src == "simplifysa":
+        if src.startswith(("direct:", "workday:", "greenhouse:", "lever:", "ashby:")) or src == "simplifysa":
             return 0
         if src == "bizcommunity":
             return 1

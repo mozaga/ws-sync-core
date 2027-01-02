@@ -519,6 +519,33 @@ def run_tests():
             "description": "Manage hotel front desk, housekeeping, and food & beverage guest operations.",
             "expect_match": False,
             "disqualify_keyword": "disqualified"
+        },
+        {
+            "name": "Disqualification Case 30: Company Named 'Agency' / 'Outsource' / Staffing Agency (Blacksmith Agency / DigiOutsource / Somewhere)",
+            "title": "Performance Marketing Manager",
+            "company": "Blacksmith Agency",
+            "location": "Remote, South Africa",
+            "description": "Full-time remote performance marketing manager managing paid media campaigns.",
+            "expect_match": False,
+            "disqualify_keyword": "agency"
+        },
+        {
+            "name": "Disqualification Case 31: Staffing & Outsourcing in Role Title (OurAssistants)",
+            "title": "Customer Success Manager - Staffing & Outsourcing",
+            "company": "Global Client Co",
+            "location": "Remote, South Africa",
+            "description": "Manage client accounts for remote staffing teams.",
+            "expect_match": False,
+            "disqualify_keyword": "agency"
+        },
+        {
+            "name": "Disqualification Case 32: Reception / Beauty Spa Hybrid Role",
+            "title": "Reception & Digital Marketing Coordinator",
+            "company": "Fairland beauty spa",
+            "location": "Fairland, South Africa",
+            "description": "Manage front desk reception and social media posts.",
+            "expect_match": False,
+            "disqualify_keyword": "disqualified"
         }
     ]
 
@@ -635,17 +662,17 @@ def run_tests():
     assert not are_same_job("EY", "Marketing Manager", "Keycom Holdings", "Marketing Manager")
     print("✅ Cross-platform & Path C direct-portal deduplication verified!")
 
-    # Verify Path C direct corporate & SA niche parsers (Bizcommunity, Simplify.hr, SA Enterprises)
+    # Verify Path C direct corporate & Workday ATS parsers
+    from config import TARGET_BOARDS
     from fetchers.bizcommunity import _parse_biz_time
     from fetchers.simplify_sa import _parse_simplify_date
+    from fetchers.workday import parse_workday_posted_on, select_workday_batch
     from fetchers.sa_enterprises import (
-        _parse_coarse_date,
         SF_RMK_PORTALS,
         ORACLE_HCM_PORTALS,
         SMARTRECRUITERS_PORTALS,
         BREEZY_PORTALS,
         RECRUITEE_PORTALS,
-        WORKDAY_PORTALS,
     )
     import time as _time
 
@@ -658,19 +685,25 @@ def run_tests():
     simp_hr = _parse_simplify_date("10 hours ago")
     assert 9.5 * 3600 < (_now - simp_hr) < 10.5 * 3600
 
-    wd_today, wd_c1 = _parse_coarse_date("Posted Today")
+    wd_today, wd_c1 = parse_workday_posted_on("Posted Today")
     assert (_now - wd_today) < 3600 and wd_c1 is True
-    wd_2d, wd_c2 = _parse_coarse_date("Posted 2 Days Ago")
+    wd_2d, wd_c2 = parse_workday_posted_on("Posted 2 Days Ago")
     assert 40 * 3600 < (_now - wd_2d) < 47 * 3600 and wd_c2 is True
-    wd_old, _ = _parse_coarse_date("Posted 30+ Days Ago")
+    wd_old, _ = parse_workday_posted_on("Posted 30+ Days Ago")
     assert (_now - wd_old) > 20 * 86400
+
+    wd_portals = TARGET_BOARDS.get("workday", [])
+    b0 = select_workday_batch(wd_portals, datetime(2027, 1, 2, 10, 0))
+    b1 = select_workday_batch(wd_portals, datetime(2027, 1, 2, 10, 30))
+    assert len(wd_portals) >= 19, f"Expected 19+ Workday portals, got {len(wd_portals)}"
+    assert len({p['company'] for p in b0 + b1}) == len(wd_portals), "Hourly Workday rotation must cover 100% of portals"
 
     total_direct_portals = (
         len(SF_RMK_PORTALS) + len(ORACLE_HCM_PORTALS) + len(SMARTRECRUITERS_PORTALS)
-        + len(BREEZY_PORTALS) + len(RECRUITEE_PORTALS) + len(WORKDAY_PORTALS)
+        + len(BREEZY_PORTALS) + len(RECRUITEE_PORTALS) + len(wd_portals)
     )
-    assert total_direct_portals >= 40, f"Expected 40+ direct SA corporate portals, got {total_direct_portals}"
-    print(f"✅ Path C direct portal parsers & {total_direct_portals} verified corporate portals validated!")
+    assert total_direct_portals >= 43, f"Expected 43+ direct SA corporate portals, got {total_direct_portals}"
+    print(f"✅ Dedicated Workday ATS ({len(wd_portals)} portals) & {total_direct_portals} total direct corporate portals validated!")
 
     # Verify Option 1 LinkedIn Hiring Posts parser & noise shields
     from fetchers.linkedin_posts import _is_valid_hiring_post, _extract_role_title, _extract_company_or_poster, _extract_location
